@@ -7,10 +7,12 @@ export function HomeCharts({
   week,
   pace,
   traction,
+  speed,
 }: {
   week: Dashboard["week"];
   pace: Dashboard["pace"];
   traction: Dashboard["traction"];
+  speed: Dashboard["speed"];
 }) {
   const pages = week.pages === 1 ? "1 page" : `${week.pages} pages`;
   const days = week.activeDays === 1 ? "1 day" : `${week.activeDays} days`;
@@ -24,6 +26,7 @@ export function HomeCharts({
         : `${week.passed} of ${week.exams} exams passed`;
   return (
     <div className="field-analytics">
+      <PaceGauge speed={speed} />
       <section className="chart-card" aria-label="Last 7 days">
         <p className="chart-label">Last 7 days</p>
         <ChartFrame top={Math.max(...week.days.map((day) => day.pages), 0)}>
@@ -60,6 +63,56 @@ export function HomeCharts({
         <ScoreChart scores={pace.scores} />
       </section>
     </div>
+  );
+}
+
+function formatPace(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  const tenths = Math.round(value * 10) / 10;
+  return Number.isInteger(tenths) ? String(tenths) : tenths.toFixed(1);
+}
+
+function gaugePoint(t: number, radius: number): [number, number] {
+  const angle = Math.PI * (1 - Math.min(1, Math.max(0, t)));
+  return [100 + radius * Math.cos(angle), 100 - radius * Math.sin(angle)];
+}
+
+function gaugeArc(from: number, to: number, radius: number): string {
+  if (to <= from) return "";
+  const stops = to - from > 0.5 ? [from, (from + to) / 2, to] : [from, to];
+  let path = "";
+  stops.forEach((stop, index) => {
+    const [x, y] = gaugePoint(stop, radius);
+    path += index === 0 ? `M ${x.toFixed(2)} ${y.toFixed(2)}` : ` A ${radius} ${radius} 0 0 0 ${x.toFixed(2)} ${y.toFixed(2)}`;
+  });
+  return path;
+}
+
+function PaceGauge({ speed }: { speed: Dashboard["speed"] }) {
+  const top = speed.max > 0 ? speed.max : 1;
+  const week = speed.max > 0 ? speed.week / top : 0;
+  const month = speed.max > 0 ? speed.month / top : 0;
+  const [nx, ny] = gaugePoint(week, 58);
+  const [mx0, my0] = gaugePoint(month, 70);
+  const [mx1, my1] = gaugePoint(month, 86);
+  const described = `Week ${formatPace(speed.week)} pages a day. Month ${formatPace(speed.month)}. Max ${formatPace(speed.max)}.`;
+  return (
+    <section className="chart-card" aria-label={described}>
+      <p className="chart-label">Pace</p>
+      <svg className="pace-gauge" viewBox="0 0 200 112" role="img" aria-label={described}>
+        <path d={gaugeArc(0, 1, 78)} className="pace-track" />
+        {week > 0 ? <path d={gaugeArc(0, week, 78)} className="pace-week" /> : null}
+        <line x1={mx0} y1={my0} x2={mx1} y2={my1} className="pace-month" />
+        <line x1="100" y1="100" x2={nx} y2={ny} className="pace-needle" />
+        <circle cx="100" cy="100" r="3.5" className="pace-hub" />
+        <text x="18" y="108" className="pace-end">0</text>
+        <text x="182" y="108" textAnchor="end" className="pace-end">{formatPace(speed.max)}</text>
+      </svg>
+      <p className="pace-figure">
+        {formatPace(speed.week)} <span>pages / day</span>
+      </p>
+      <p>Month {formatPace(speed.month)} · max {formatPace(speed.max)}</p>
+    </section>
   );
 }
 

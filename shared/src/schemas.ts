@@ -315,6 +315,11 @@ export const DashboardSchema = z.object({
       passed: z.number().int(),
     }),
   }),
+  speed: z.object({
+    week: z.number(),
+    month: z.number(),
+    max: z.number(),
+  }),
   pace: z.object({
     books: z
       .array(

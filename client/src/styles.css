@@ -1059,6 +1059,62 @@ body:has(.field-page) {
   color: var(--ink);
 }
 
+.pace-gauge {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pace-track,
+.pace-week {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.pace-track {
+  stroke: var(--line);
+}
+
+.pace-week {
+  stroke: var(--accent);
+}
+
+.pace-month {
+  stroke: var(--sea-deep);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.pace-needle {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.pace-hub {
+  fill: var(--ink);
+}
+
+.pace-end {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.chart-card > p.pace-figure {
+  margin: 2px 0 4px;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.pace-figure span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+
 .chart-label,
 .chart-card > p,
 .chart-empty {

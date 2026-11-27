@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readingPace, readingTraction, weekProgress } from "./week.js";
+import { readingPace, readingSpeed, readingTraction, weekProgress } from "./week.js";
 
 const now = new Date("2026-11-16T18:00:00.000Z");
 
@@ -35,6 +35,19 @@ describe("last seven days", () => {
     expect(traction.previousWeek.activeDays).toBe(1);
     expect(traction.month.pages).toBe(39);
     expect(traction.previousMonth.pages).toBe(0);
+    const speed = readingSpeed(
+      [
+        { at: "2026-09-01T10:00:00.000Z", bookId: "c", page: 100 },
+        { at: "2026-11-09T10:00:00.000Z", bookId: "a", page: 20 },
+        { at: "2026-11-12T10:00:00.000Z", bookId: "a", page: 10 },
+        { at: "2026-11-12T12:00:00.000Z", bookId: "a", page: 35 },
+        { at: "2026-11-16T09:00:00.000Z", bookId: "b", page: 4 },
+      ],
+      now,
+    );
+    expect(speed.week).toBe(2.7);
+    expect(speed.month).toBe(1.4);
+    expect(speed.max).toBe(14.3);
   });
 
   it("tracks four weeks of the books that moved, and keeps scored exams", () => {
@@ -74,5 +87,6 @@ describe("last seven days", () => {
     expect(week.activeDays).toBe(0);
     expect(week.exams).toBe(0);
     expect(week.days).toHaveLength(7);
+    expect(readingSpeed([], now)).toEqual({ week: 0, month: 0, max: 0 });
   });
 });
