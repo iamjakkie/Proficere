@@ -119,6 +119,79 @@ export function getBook(db: Db, id: string): Book {
   return mapBook(row);
 }
 
+function deleteIds(db: Db, table: string, column: string, ids: string[]): void {
+  if (ids.length === 0) return;
+  const marks = ids.map(() => "?").join(", ");
+  db.prepare(`DELETE FROM ${table} WHERE ${column} IN (${marks})`).run(...ids);
+}
+
+function deleteProjectsForBook(db: Db, bookId: string): void {
+  const ids = new Set<string>();
+  const projects = db.prepare("SELECT id, brief_json FROM projects").all() as { id: string; brief_json: string }[];
+  for (const row of projects) {
+    if (row.brief_json.includes(bookId)) ids.add(row.id);
+  }
+  const versions = db.prepare(
+    "SELECT project_id, brief_json, source_snapshot_json FROM project_versions",
+  ).all() as { project_id: string; brief_json: string; source_snapshot_json: string }[];
+  for (const row of versions) {
+    if (row.brief_json.includes(bookId) || row.source_snapshot_json.includes(bookId)) ids.add(row.project_id);
+  }
+  for (const projectId of ids) {
+    db.prepare(
+      `DELETE FROM project_reviews
+       WHERE submission_id IN (SELECT id FROM project_submissions WHERE project_id = ?)
+          OR version_id IN (SELECT id FROM project_versions WHERE project_id = ?)`,
+    ).run(projectId, projectId);
+    db.prepare("DELETE FROM project_submissions WHERE project_id = ?").run(projectId);
+    db.prepare("DELETE FROM project_versions WHERE project_id = ?").run(projectId);
+    db.prepare("DELETE FROM projects WHERE id = ?").run(projectId);
+  }
+}
+
+function deleteActivityForBook(db: Db, bookId: string, chapterIds: string[]): void {
+  const chapters = new Set(chapterIds);
+  const rows = db.prepare("SELECT id, payload FROM activity_log WHERE payload IS NOT NULL").all() as {
+    id: string;
+    payload: string;
+  }[];
+  const drop = db.prepare("DELETE FROM activity_log WHERE id = ?");
+  for (const row of rows) {
+    let body: { id?: string; bookId?: string; chapterId?: string };
+    try {
+      body = JSON.parse(row.payload) as { id?: string; bookId?: string; chapterId?: string };
+    } catch {
+      continue;
+    }
+    if (body.bookId === bookId || body.id === bookId || (body.chapterId != null && chapters.has(body.chapterId))) {
+      drop.run(row.id);
+    }
+  }
+}
+
+/** Removes the book, its chapters, and the progress those chapters recorded. */
+export function deleteBook(db: Db, id: string): void {
+  getBook(db, id);
+  const chapterIds = (db.prepare("SELECT id FROM chapters WHERE book_id = ?").all(id) as { id: string }[]).map(
+    (row) => row.id,
+  );
+  const remove = db.transaction(() => {
+    deleteIds(db, "progress_events", "chapter_id", chapterIds);
+    deleteIds(db, "review_attempts", "chapter_id", chapterIds);
+    deleteIds(db, "review_packs", "chapter_id", chapterIds);
+    const dropReward = db.prepare("DELETE FROM reward_events WHERE reward_key = ? OR reward_key LIKE ?");
+    for (const chapterId of chapterIds) {
+      dropReward.run(`chapter_complete:${chapterId}`, `review_success:${chapterId}:%`);
+    }
+    deleteProjectsForBook(db, id);
+    deleteActivityForBook(db, id, chapterIds);
+    db.prepare("DELETE FROM chapters WHERE book_id = ?").run(id);
+    db.prepare("DELETE FROM source_documents WHERE book_id = ?").run(id);
+    db.prepare("DELETE FROM books WHERE id = ?").run(id);
+  });
+  remove();
+}
+
 export function listBooks(db: Db): Book[] {
   return (
     db

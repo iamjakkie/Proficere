@@ -17,6 +17,12 @@ function progressLabel(book: LibraryBook): string {
   return "0%";
 }
 
+function savedProgress(book: LibraryBook): boolean {
+  if (book.progressPercent > 0 || book.readPdfPage) return true;
+  const printed = Number(book.identifiers.readPrintedPage);
+  return Number.isInteger(printed) && printed > 0;
+}
+
 function progressWidth(book: LibraryBook): number {
   if (book.progressPercent > 0) return book.progressPercent;
   return book.readPdfPage ? 1 : 0;
@@ -54,6 +60,8 @@ export function LibraryPage() {
   const [error, setError] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<LibraryBook | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     api<{ books: LibraryBook[] }>("/api/books")
@@ -63,6 +71,15 @@ export function LibraryPage() {
       .then((d) => setCategories(d.categories))
       .catch((err: Error) => setError(err.message));
   }, []);
+
+  useEffect(() => {
+    if (!pendingDelete) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !deleting) setPendingDelete(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingDelete, deleting]);
 
   const started = books.filter((book) => book.progressPercent > 0).length;
   const libraryPercent = books.length
@@ -140,6 +157,28 @@ export function LibraryPage() {
       setBooks(previous);
       setError((err as Error).message);
     }
+  }
+
+  async function removeBook(book: LibraryBook) {
+    setError(null);
+    setDeleting(true);
+    try {
+      await api(`/api/books/${book.id}`, { method: "DELETE" });
+      setBooks((current) => current.filter((item) => item.id !== book.id));
+      setPendingDelete(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function askDelete(book: LibraryBook) {
+    if (savedProgress(book)) {
+      setPendingDelete(book);
+      return;
+    }
+    void removeBook(book);
   }
 
   return (
@@ -250,9 +289,39 @@ export function LibraryPage() {
               </span>
               <span className="muted">{progressLabel(book)}</span>
             </span>
+            <button className="btn ghost book-delete" type="button" onClick={() => askDelete(book)}>
+              Delete
+            </button>
           </div>
         ))}
       </div>
+      {pendingDelete && (
+        <div
+          className="reader-gate"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-book-title"
+          onClick={() => {
+            if (!deleting) setPendingDelete(null);
+          }}
+        >
+          <div className="reader-gate-card" onClick={(event) => event.stopPropagation()}>
+            <h2 id="delete-book-title">Delete this book?</h2>
+            <p>
+              {pendingDelete.title} has reading progress. Deleting it removes that progress from the library and from
+              Home.
+            </p>
+            <div className="row">
+              <button className="btn" type="button" autoFocus disabled={deleting} onClick={() => setPendingDelete(null)}>
+                Keep it
+              </button>
+              <button className="btn danger" type="button" disabled={deleting} onClick={() => void removeBook(pendingDelete)}>
+                Delete book
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

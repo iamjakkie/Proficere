@@ -104,6 +104,7 @@ import {
   exportBackup,
   filterGroundedOutline,
   getBook,
+  deleteBook,
   updateBookDetails,
   getChapter,
   getSource,
@@ -505,6 +506,15 @@ export function createApp(db: Db): Express {
         contentsAvailable: false,
       });
       res.status(201).json({ book, sourceText: FIXTURE_SOURCE });
+    }),
+  );
+
+  app.delete(
+    "/api/books/:id",
+    asyncHandler(async (req, res) => {
+      deleteBook(db, req.params.id);
+      removeCoverFiles(req.params.id);
+      res.json({ ok: true });
     }),
   );
 
