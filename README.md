@@ -71,7 +71,39 @@ The checker parses the text as calculation data. Two results match when SymPy fi
 
 ## Persistence
 
-SQLite is gitignored. Schema migrations run on startup and only add tables and columns. The example `.env` sets `DATABASE_PATH=./data/progress-island.db`. `npm run dev` starts the server inside the `server` workspace, so that relative path is `server/data/progress-island.db`. Leave `DATABASE_PATH` unset to use `data/progress-island.db` at the repo root, or set an absolute path. `npm run db:backup` always writes `data/backup-<timestamp>.json` at the repo root.
+SQLite is gitignored. Schema migrations run on startup and only add tables and columns. Set `DATABASE_PATH` in `.env` to an **absolute** path both this app and any other local reader share (the example uses `/Users/you/Dev/Proficere/server/data/progress-island.db`). Leave `DATABASE_PATH` unset to use `data/progress-island.db` at the repo root. `npm run db:backup` always writes `data/backup-<timestamp>.json` at the repo root.
+
+### External read-only access
+
+Another app on the same Mac can open that SQLite file for a resource list and progress. Keep Proficere as the only writer.
+
+Open read-only, for example with the URI `file:/ABS/PATH/progress-island.db?mode=ro` or better-sqlite3 `{ readonly: true }`. The journal is WAL. Do not run migrations from the other app, and do not open a second write connection. Retry a query if you hit a brief `SQLITE_BUSY`.
+
+**Resources (books):**
+
+```sql
+SELECT id, title, author, edition, isbn, identifiers, catalog_url,
+       library_filename, sort_order, updated_at
+FROM books
+ORDER BY sort_order, title;
+```
+
+`identifiers` is JSON text. Useful keys: `category`, `coverUrl`, `readPdfPage`, `lastPdfPage`, `pdfPageCount`, `libraryFilename` (also mirrored as `library_filename` on the row when attached).
+
+**Progress (chapters):**
+
+```sql
+SELECT id, book_id, parent_id, number, title, outline_position,
+       pdf_page_start, pdf_page_end, selected,
+       progress_percent, status, page_position, updated_at
+FROM chapters
+WHERE selected = 1
+ORDER BY book_id, outline_position;
+```
+
+`progress_percent` (0–100) and `status` (`not_started` | `in_progress` | `completed`) are the progress fields to surface. `page_position` like `pdf:58` is the furthest credited PDF page for that chapter. Join on `book_id` for a per-book outline with progress.
+
+Do not write `chapters`, `progress_events`, or `settings` from the other app. Do not read `source_documents.text` unless you need chapter text; it is large. Exam pass state is separate from chapter progress (`project_reviews` / skip settings); a reading-list UI can ignore exams.
 
 ## PDF limits (POC)
 
