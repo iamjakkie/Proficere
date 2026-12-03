@@ -72,46 +72,80 @@ function formatPace(value: number): string {
   return Number.isInteger(tenths) ? String(tenths) : tenths.toFixed(1);
 }
 
+const gaugeCenter = { x: 120, y: 96 };
+const gaugeRadius = 72;
+const gaugeWidth = 18;
+
 function gaugePoint(t: number, radius: number): [number, number] {
-  const angle = Math.PI * (1 - Math.min(1, Math.max(0, t)));
-  return [100 + radius * Math.cos(angle), 100 - radius * Math.sin(angle)];
+  const share = Math.min(1, Math.max(0, t));
+  const angle = Math.PI * (1 - share);
+  return [gaugeCenter.x + radius * Math.cos(angle), gaugeCenter.y - radius * Math.sin(angle)];
 }
 
-function gaugeArc(from: number, to: number, radius: number): string {
-  if (to <= from) return "";
-  const stops = to - from > 0.5 ? [from, (from + to) / 2, to] : [from, to];
-  let path = "";
-  stops.forEach((stop, index) => {
-    const [x, y] = gaugePoint(stop, radius);
-    path += index === 0 ? `M ${x.toFixed(2)} ${y.toFixed(2)}` : ` A ${radius} ${radius} 0 0 0 ${x.toFixed(2)} ${y.toFixed(2)}`;
-  });
-  return path;
+function gaugeArc(radius: number): string {
+  return [0, 0.5, 1]
+    .map((stop, index) => {
+      const [x, y] = gaugePoint(stop, radius);
+      return index === 0
+        ? `M ${x.toFixed(1)} ${y.toFixed(1)}`
+        : `A ${radius} ${radius} 0 0 0 ${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+function gaugeWedge(t: number): string {
+  const angle = Math.PI * (1 - t);
+  const outX = Math.cos(angle);
+  const outY = -Math.sin(angle);
+  const sideX = Math.sin(angle);
+  const sideY = Math.cos(angle);
+  const outer = gaugeRadius + gaugeWidth / 2;
+  const tip = [gaugeCenter.x + (outer - 9) * outX, gaugeCenter.y + (outer - 9) * outY];
+  const left = [gaugeCenter.x + (outer + 1) * outX + 4.4 * sideX, gaugeCenter.y + (outer + 1) * outY + 4.4 * sideY];
+  const right = [gaugeCenter.x + (outer + 1) * outX - 4.4 * sideX, gaugeCenter.y + (outer + 1) * outY - 4.4 * sideY];
+  const place = (point: number[]) => `${point[0].toFixed(1)} ${point[1].toFixed(1)}`;
+  return `M ${place(tip)} L ${place(left)} L ${place(right)} Z`;
 }
 
 function PaceGauge({ speed }: { speed: Dashboard["speed"] }) {
-  const top = speed.max > 0 ? speed.max : 1;
-  const week = speed.max > 0 ? speed.week / top : 0;
-  const month = speed.max > 0 ? speed.month / top : 0;
-  const [nx, ny] = gaugePoint(week, 58);
-  const [mx0, my0] = gaugePoint(month, 70);
-  const [mx1, my1] = gaugePoint(month, 86);
-  const described = `Week ${formatPace(speed.week)} pages a day. Month ${formatPace(speed.month)}. Max ${formatPace(speed.max)}.`;
+  const quiet = speed.max <= 0;
+  const week = quiet ? 0 : speed.week / speed.max;
+  const described = quiet
+    ? "No reading pace yet."
+    : `This week ${formatPace(speed.week)} pages a day. This month ${formatPace(speed.month)} pages a day. Fastest week ${formatPace(speed.max)} pages a day.`;
+  const [needleX, needleY] = gaugePoint(week, gaugeRadius - gaugeWidth / 2 - 8);
+  const [leftX, leftY] = gaugePoint(0, gaugeRadius);
+  const [rightX, rightY] = gaugePoint(1, gaugeRadius);
+  const dots = Array.from({ length: 11 }, (_, index) => gaugePoint(index / 10, gaugeRadius - gaugeWidth / 2 + 4));
+  const wedges = Array.from({ length: 8 }, (_, index) => gaugeWedge(0.12 + index * 0.76 / 7));
   return (
     <section className="chart-card" aria-label={described}>
       <p className="chart-label">Pace</p>
-      <svg className="pace-gauge" viewBox="0 0 200 112" role="img" aria-label={described}>
-        <path d={gaugeArc(0, 1, 78)} className="pace-track" />
-        {week > 0 ? <path d={gaugeArc(0, week, 78)} className="pace-week" /> : null}
-        <line x1={mx0} y1={my0} x2={mx1} y2={my1} className="pace-month" />
-        <line x1="100" y1="100" x2={nx} y2={ny} className="pace-needle" />
-        <circle cx="100" cy="100" r="3.5" className="pace-hub" />
-        <text x="18" y="108" className="pace-end">0</text>
-        <text x="182" y="108" textAnchor="end" className="pace-end">{formatPace(speed.max)}</text>
+      <svg className="pace-gauge" viewBox="0 0 240 118" role="img" aria-label={described}>
+        <defs>
+          <linearGradient id="pace-band" gradientUnits="userSpaceOnUse" x1="30" y1="96" x2="210" y2="96">
+            <stop offset="0%" stopColor="#1a7598" />
+            <stop offset="50%" stopColor="#9adcea" />
+            <stop offset="100%" stopColor="#217fa6" />
+          </linearGradient>
+        </defs>
+        <path d={gaugeArc(gaugeRadius)} className="pace-band" stroke="url(#pace-band)" />
+        {wedges.map((wedge) => (
+          <path key={wedge} d={wedge} className="pace-wedge" />
+        ))}
+        {dots.map(([x, y]) => (
+          <circle key={`${x.toFixed(1)}-${y.toFixed(1)}`} cx={x} cy={y} r="2.15" className="pace-dot-mark" />
+        ))}
+        <line x1={gaugeCenter.x} y1={gaugeCenter.y} x2={needleX} y2={needleY} className="pace-needle" />
+        <circle cx={gaugeCenter.x} cy={gaugeCenter.y} r="6" className="pace-hub" />
+        <text x={leftX - gaugeWidth / 2 - 8} y={leftY} textAnchor="end" dominantBaseline="middle" className="pace-scale">0</text>
+        <text x={rightX + gaugeWidth / 2 + 8} y={rightY} textAnchor="start" dominantBaseline="middle" className="pace-scale">
+          {quiet ? "0" : formatPace(speed.max)}
+        </text>
       </svg>
-      <p className="pace-figure">
-        {formatPace(speed.week)} <span>pages / day</span>
-      </p>
-      <p>Month {formatPace(speed.month)} · max {formatPace(speed.max)}</p>
+      <p className="pace-figure">{formatPace(speed.week)}</p>
+      <p className="pace-unit">{quiet ? "No pages logged yet" : "pages a day, this week"}</p>
+      {quiet ? null : <p>This month {formatPace(speed.month)} · fastest week {formatPace(speed.max)}</p>}
     </section>
   );
 }

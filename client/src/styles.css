@@ -147,6 +147,7 @@ nav a.active,
   box-shadow: none;
 }
 
+
 .btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
@@ -1063,56 +1064,47 @@ body:has(.field-page) {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 
-.pace-track,
-.pace-week {
+.pace-band {
   fill: none;
-  stroke-width: 10;
-  stroke-linecap: round;
+  stroke-width: 18;
 }
 
-.pace-track {
-  stroke: var(--line);
-}
-
-.pace-week {
-  stroke: var(--accent);
-}
-
-.pace-month {
-  stroke: var(--sea-deep);
-  stroke-width: 3;
-  stroke-linecap: round;
+.pace-wedge,
+.pace-dot-mark {
+  fill: var(--ink);
 }
 
 .pace-needle {
-  stroke: var(--ink);
+  stroke: var(--accent);
   stroke-width: 2.5;
   stroke-linecap: round;
 }
 
 .pace-hub {
-  fill: var(--ink);
+  fill: var(--accent);
 }
 
-.pace-end {
+.pace-scale {
   fill: var(--muted);
   font-size: 11px;
 }
 
 .chart-card > p.pace-figure {
-  margin: 2px 0 4px;
+  margin: 2px 0 0;
   color: var(--ink);
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 650;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-.pace-figure span {
+.chart-card > p.pace-unit {
+  margin: 3px 0 2px;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 450;
 }
 
 .chart-label,
