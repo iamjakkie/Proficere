@@ -136,6 +136,18 @@ nav a.active,
   border-color: var(--ink);
 }
 
+.btn.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+  box-shadow: none;
+}
+
+.book-delete {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
 .btn.good {
   background: var(--good);
   border-color: var(--good);
@@ -183,7 +195,7 @@ nav a.active,
 
 .book-row {
   display: grid;
-  grid-template-columns: 28px auto minmax(0, 1.4fr) minmax(0, 1fr) 148px 88px 132px;
+  grid-template-columns: 28px auto minmax(0, 1.4fr) minmax(0, 1fr) 148px 88px 132px auto;
   gap: 10px 14px;
   align-items: center;
   padding: 8px 12px;
@@ -1480,7 +1492,7 @@ body:has(.field-page) {
     grid-template-columns: 1fr 1fr;
   }
   .book-row {
-    grid-template-columns: 28px auto minmax(0, 1fr) minmax(96px, 120px) 72px 72px;
+    grid-template-columns: 28px auto minmax(0, 1fr) minmax(96px, 120px) 72px 72px auto;
   }
   .book-author {
     display: none;

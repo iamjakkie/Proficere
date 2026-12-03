@@ -398,4 +398,32 @@ describe("reading progress from the viewer", () => {
     expect(back.body.book.identifiers.readPdfPage).toBe("2");
     expect(back.body.book.identifiers.lastPdfPage).toBe("1");
   });
+
+  it("deletes a book and the progress recorded for it", async () => {
+    const h = tempDb();
+    handles.push(h);
+    const app = createApp(h.db);
+    const created = await request(app).post("/api/books").send({ title: "To remove" });
+    const id = created.body.book.id as string;
+    const saved = await request(app)
+      .post(`/api/books/${id}/chapters/confirm`)
+      .send({
+        outline: [
+          { number: null, title: "One", pdfPageStart: 1, pdfPageEnd: 2 },
+          { number: null, title: "Two", pdfPageStart: 3, pdfPageEnd: 4 },
+        ],
+      })
+      .expect(200);
+    const chapterId = saved.body.chapters[0].id as string;
+    await request(app).post(`/api/books/${id}/reading`).send({ page: 2, pageCount: 4 }).expect(200);
+    await request(app).delete(`/api/books/${id}`).expect(200);
+    await request(app).get(`/api/books/${id}`).expect(404);
+    await request(app).delete(`/api/books/${id}`).expect(404);
+    expect(h.db.prepare("SELECT id FROM chapters WHERE book_id = ?").all(id)).toHaveLength(0);
+    expect(h.db.prepare("SELECT id FROM progress_events WHERE chapter_id = ?").all(chapterId)).toHaveLength(0);
+    const payloads = h.db.prepare("SELECT payload FROM activity_log").all() as { payload: string | null }[];
+    expect(payloads.some((row) => row.payload?.includes(id))).toBe(false);
+    const listed = await request(app).get("/api/books").expect(200);
+    expect(listed.body.books.some((book: { id: string }) => book.id === id)).toBe(false);
+  });
 });
