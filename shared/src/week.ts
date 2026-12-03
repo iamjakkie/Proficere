@@ -108,6 +108,72 @@ export function progressWindow(
   };
 }
 
+export type ReadingSpeed = {
+  /** Pages per day across the last 7 days. */
+  week: number;
+  /** Pages per day across the last 28 days. */
+  month: number;
+  /** Pages per day in the fastest 7-day stretch on record. */
+  max: number;
+};
+
+function roundTenth(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/** Pages gained on each day. A page already passed does not count again. */
+export function pageGainsByDay(readings: ReadingMark[]): Map<string, number> {
+  const byBook = new Map<string, ReadingMark[]>();
+  for (const mark of readings) {
+    if (!mark.bookId || !Number.isInteger(mark.page) || mark.page < 1) continue;
+    const list = byBook.get(mark.bookId) ?? [];
+    list.push(mark);
+    byBook.set(mark.bookId, list);
+  }
+  const days = new Map<string, number>();
+  for (const marks of byBook.values()) {
+    marks.sort((a, b) => a.at.localeCompare(b.at));
+    let furthest = 0;
+    for (const mark of marks) {
+      if (mark.page <= furthest) continue;
+      const gained = mark.page - furthest;
+      furthest = mark.page;
+      const date = mark.at.slice(0, 10);
+      days.set(date, (days.get(date) ?? 0) + gained);
+    }
+  }
+  return days;
+}
+
+function pagesBetween(days: Map<string, number>, start: string, end: string): number {
+  let total = 0;
+  for (const [date, pages] of days) {
+    if (date >= start && date <= end) total += pages;
+  }
+  return total;
+}
+
+/** Week and month pace, and the fastest week, in pages per day. */
+export function readingSpeed(readings: ReadingMark[], now = new Date()): ReadingSpeed {
+  const days = pageGainsByDay(readings);
+  const today = dayKey(now);
+  const week = pagesBetween(days, dayKey(shiftDay(now, -6)), today) / 7;
+  const month = pagesBetween(days, dayKey(shiftDay(now, -27)), today) / 28;
+  let fastest = 0;
+  const first = [...days.keys()].sort()[0];
+  if (first) {
+    const start = new Date(`${first}T00:00:00.000Z`);
+    const end = new Date(`${today}T00:00:00.000Z`);
+    for (let cursor = start; cursor <= end; cursor = shiftDay(cursor, 1)) {
+      const windowEnd = dayKey(cursor);
+      const pages = pagesBetween(days, dayKey(shiftDay(cursor, -6)), windowEnd);
+      if (pages > fastest) fastest = pages;
+    }
+  }
+  const max = Math.max(fastest / 7, week, month);
+  return { week: roundTenth(week), month: roundTenth(month), max: roundTenth(max) };
+}
+
 /** Seven UTC days ending today. */
 export function weekProgress(readings: ReadingMark[], exams: ExamMark[], now = new Date()): WeekProgress {
   return progressWindow(readings, exams, now, 7, 0);

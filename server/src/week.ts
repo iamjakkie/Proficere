@@ -1,10 +1,12 @@
 import {
   readingPace,
+  readingSpeed,
   readingTraction,
   weekProgress,
   type ExamMark,
   type ReadingMark,
   type ReadingPace,
+  type ReadingSpeed,
   type Traction,
   type WeekProgress,
 } from "@progress-island/shared";
@@ -22,12 +24,17 @@ function readingMark(at: string, payload: string | null): ReadingMark | null {
 }
 
 /** Furthest-page movement, the active books, and recent exam scores. */
-export function homeCharts(db: Db, now = new Date()): { week: WeekProgress; pace: ReadingPace; traction: Traction } {
+export function homeCharts(
+  db: Db,
+  now = new Date(),
+): { week: WeekProgress; pace: ReadingPace; traction: Traction; speed: ReadingSpeed } {
   const titles = new Map(
     (db.prepare("SELECT id, title FROM books").all() as { id: string; title: string }[]).map((row) => [row.id, row.title]),
   );
   const readings = (
-    db.prepare("SELECT created_at, payload FROM activity_log WHERE event = 'reading_progress'").all() as {
+    db
+      .prepare("SELECT created_at, payload FROM activity_log WHERE event IN ('reading_progress', 'shelf_reading')")
+      .all() as {
       created_at: string;
       payload: string | null;
     }[]
@@ -49,5 +56,6 @@ export function homeCharts(db: Db, now = new Date()): { week: WeekProgress; pace
       now,
     ),
     traction: readingTraction(readings, exams, now),
+    speed: readingSpeed(readings, now),
   };
 }

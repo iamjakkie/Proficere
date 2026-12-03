@@ -40,7 +40,7 @@ export function DashboardPage() {
       <FieldView resources={data.field} categories={categories} />
       <aside className="field-metrics">
         {!data.ai.configured && <p className="field-ai">Configure OpenRouter to enable AI. Tracking still works.</p>}
-        <HomeCharts week={data.week} pace={data.pace} traction={data.traction} />
+        <HomeCharts week={data.week} pace={data.pace} traction={data.traction} speed={data.speed} />
       </aside>
       <details className="field-editor">
         <summary>Categories</summary>

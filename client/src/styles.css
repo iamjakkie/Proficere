@@ -147,6 +147,7 @@ nav a.active,
   box-shadow: none;
 }
 
+
 .btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
@@ -1057,6 +1058,53 @@ body:has(.field-page) {
   border-radius: 10px;
   background: color-mix(in srgb, var(--card) 94%, transparent);
   color: var(--ink);
+}
+
+.pace-gauge {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.pace-band {
+  fill: none;
+  stroke-width: 18;
+}
+
+.pace-wedge,
+.pace-dot-mark {
+  fill: var(--ink);
+}
+
+.pace-needle {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.pace-hub {
+  fill: var(--accent);
+}
+
+.pace-scale {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.chart-card > p.pace-figure {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-card > p.pace-unit {
+  margin: 3px 0 2px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .chart-label,
