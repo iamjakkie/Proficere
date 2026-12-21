@@ -6,6 +6,7 @@ const NAV = [
   { to: "/articles", label: "Articles", latin: "commentarii" },
   { to: "/exercises", label: "Exercises", latin: "exercitia" },
   { to: "/courses", label: "Courses", latin: "cursus" },
+  { to: "/follow-alongs", label: "Follow-alongs", latin: "repositoria" },
   { to: "/workshop", label: "Workshop", latin: "officina" },
   { to: "/projects", label: "Exams", latin: "examina" },
   { to: "/settings", label: "Settings", latin: "optiones" },

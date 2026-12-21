@@ -16,6 +16,8 @@ import { ArticlePage } from "./pages/ArticlePage";
 import { ArticleReadPage } from "./pages/ArticleReadPage";
 import { CoursesPage } from "./pages/CoursesPage";
 import { CoursePage } from "./pages/CoursePage";
+import { FollowAlongsPage } from "./pages/FollowAlongsPage";
+import { FollowAlongPage } from "./pages/FollowAlongPage";
 import { WorkshopPage } from "./pages/WorkshopPage";
 import { WorkshopBoardPage } from "./pages/WorkshopBoardPage";
 import "./styles.css";
@@ -39,6 +41,8 @@ const router = createBrowserRouter([
       { path: "articles/:id/read", element: <ArticleReadPage /> },
       { path: "courses", element: <CoursesPage /> },
       { path: "courses/:id", element: <CoursePage /> },
+      { path: "follow-alongs", element: <FollowAlongsPage /> },
+      { path: "follow-alongs/:id", element: <FollowAlongPage /> },
       { path: "workshop", element: <WorkshopPage /> },
       { path: "workshop/:id", element: <WorkshopBoardPage /> },
     ],

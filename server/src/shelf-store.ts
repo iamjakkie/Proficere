@@ -10,6 +10,9 @@ import {
   type ArticleStatus,
   type Course,
   type CourseLesson,
+  type FollowAlong,
+  type FollowAlongStatus,
+  type FollowAlongStep,
   type ExerciseHit,
   type Priority,
   type SearchReading,
@@ -70,6 +73,34 @@ function cleanAssignedCategory(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed || null;
+}
+
+function mapFollowAlong(row: Record<string, unknown>): FollowAlong {
+  const status = row.status;
+  return {
+    id: String(row.id),
+    title: String(row.title),
+    url: String(row.url),
+    note: (row.note as string | null) ?? null,
+    category: cleanAssignedCategory(row.category),
+    priority: cleanPriority(row.priority),
+    status: status === "in_progress" || status === "completed" ? status : "not_started",
+    stepsConfirmed: Boolean(row.steps_confirmed),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function mapFollowAlongStep(row: Record<string, unknown>): FollowAlongStep {
+  return {
+    id: String(row.id),
+    followAlongId: String(row.follow_along_id),
+    position: Number(row.position) || 0,
+    title: String(row.title),
+    done: Boolean(row.done),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
 }
 
 function mapLesson(row: Record<string, unknown>): CourseLesson {
@@ -318,15 +349,162 @@ export function createCourse(db: Db, input: { title: string; url: string; note?:
   return getCourse(db, id);
 }
 
+export function listFollowAlongs(db: Db): FollowAlong[] {
+  return (
+    db.prepare("SELECT * FROM follow_alongs ORDER BY updated_at DESC").all() as Record<string, unknown>[]
+  ).map(mapFollowAlong);
+}
+
+export function getFollowAlong(db: Db, id: string): FollowAlong {
+  const row = db.prepare("SELECT * FROM follow_alongs WHERE id = ?").get(id) as Record<string, unknown> | undefined;
+  if (!row) throw new AppError("Follow-along not found.", "not_found", 404);
+  return mapFollowAlong(row);
+}
+
+export function listFollowAlongSteps(db: Db, followAlongId: string): FollowAlongStep[] {
+  return (
+    db
+      .prepare("SELECT * FROM follow_along_steps WHERE follow_along_id = ? ORDER BY position ASC, created_at ASC")
+      .all(followAlongId) as Record<string, unknown>[]
+  ).map(mapFollowAlongStep);
+}
+
+export function createFollowAlong(db: Db, input: { title: string; url: string; note?: string | null }): FollowAlong {
+  const title = input.title.trim();
+  const url = input.url.trim();
+  if (!title) throw new AppError("A follow-along needs a title.", "validation", 400);
+  assertFollowAlongUrl(url);
+  const id = uuid();
+  const ts = nowIso();
+  db.prepare(
+    `INSERT INTO follow_alongs (id, title, url, note, status, steps_confirmed, priority, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'not_started', 0, 'none', ?, ?)`,
+  ).run(id, title, url, input.note?.trim() || null, ts, ts);
+  return getFollowAlong(db, id);
+}
+
+export function deleteFollowAlong(db: Db, id: string): void {
+  getFollowAlong(db, id);
+  const remove = db.transaction(() => {
+    db.prepare("DELETE FROM follow_along_steps WHERE follow_along_id = ?").run(id);
+    db.prepare("DELETE FROM follow_alongs WHERE id = ?").run(id);
+  });
+  remove();
+}
+
+export function updateFollowAlong(
+  db: Db,
+  id: string,
+  patch: { title?: string; note?: string | null; status?: FollowAlongStatus },
+): FollowAlong {
+  const current = getFollowAlong(db, id);
+  const steps = listFollowAlongSteps(db, id);
+  if (patch.status && steps.length) {
+    throw new AppError("Mark the confirmed steps instead of the whole follow-along.", "validation", 400);
+  }
+  const title = patch.title?.trim() || current.title;
+  const note = patch.note === undefined ? current.note : patch.note?.trim() || null;
+  const status = patch.status ?? current.status;
+  db.prepare("UPDATE follow_alongs SET title = ?, note = ?, status = ?, updated_at = ? WHERE id = ?").run(
+    title,
+    note,
+    status,
+    nowIso(),
+    id,
+  );
+  return getFollowAlong(db, id);
+}
+
+export function setFollowAlongCategory(db: Db, id: string, category: string | null): FollowAlong {
+  getFollowAlong(db, id);
+  const value = requireKnownCategory(db, category);
+  db.prepare("UPDATE follow_alongs SET category = ?, updated_at = ? WHERE id = ?").run(value, nowIso(), id);
+  return getFollowAlong(db, id);
+}
+
+export function setFollowAlongPriority(db: Db, id: string, priority: Priority): FollowAlong {
+  getFollowAlong(db, id);
+  db.prepare("UPDATE follow_alongs SET priority = ?, updated_at = ? WHERE id = ?").run(priority, nowIso(), id);
+  return getFollowAlong(db, id);
+}
+
+export function confirmFollowAlongSteps(
+  db: Db,
+  id: string,
+  titles: string[],
+  category?: string | null,
+): { followAlong: FollowAlong; steps: FollowAlongStep[] } {
+  getFollowAlong(db, id);
+  const cleaned = titles.map((title) => title.trim()).filter((title) => title.length > 0);
+  if (!cleaned.length) throw new AppError("Confirm at least one step title.", "validation", 400);
+  const categoryValue = category === undefined ? undefined : requireKnownCategory(db, category);
+  const existing = listFollowAlongSteps(db, id);
+  const doneByTitle = new Map(existing.map((step) => [step.title.toLowerCase(), step.done]));
+  const ts = nowIso();
+  const write = db.transaction(() => {
+    db.prepare("DELETE FROM follow_along_steps WHERE follow_along_id = ?").run(id);
+    const insert = db.prepare(
+      `INSERT INTO follow_along_steps (id, follow_along_id, position, title, done, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    cleaned.forEach((title, index) => {
+      insert.run(uuid(), id, index, title, doneByTitle.get(title.toLowerCase()) ? 1 : 0, ts, ts);
+    });
+    const steps = cleaned.map((title) => doneByTitle.get(title.toLowerCase()) ?? false);
+    const status: FollowAlongStatus = steps.every(Boolean) ? "completed" : steps.some(Boolean) ? "in_progress" : "not_started";
+    if (categoryValue === undefined) {
+      db.prepare("UPDATE follow_alongs SET steps_confirmed = 1, status = ?, updated_at = ? WHERE id = ?").run(
+        status,
+        ts,
+        id,
+      );
+    } else {
+      db.prepare(
+        "UPDATE follow_alongs SET category = ?, steps_confirmed = 1, status = ?, updated_at = ? WHERE id = ?",
+      ).run(categoryValue, status, ts, id);
+    }
+  });
+  write();
+  return { followAlong: getFollowAlong(db, id), steps: listFollowAlongSteps(db, id) };
+}
+
+export function setFollowAlongStepDone(db: Db, followAlongId: string, stepId: string, done: boolean): FollowAlongStep {
+  getFollowAlong(db, followAlongId);
+  const row = db
+    .prepare("SELECT * FROM follow_along_steps WHERE id = ? AND follow_along_id = ?")
+    .get(stepId, followAlongId) as Record<string, unknown> | undefined;
+  if (!row) throw new AppError("Step not found.", "not_found", 404);
+  const ts = nowIso();
+  db.prepare("UPDATE follow_along_steps SET done = ?, updated_at = ? WHERE id = ?").run(done ? 1 : 0, ts, stepId);
+  const steps = listFollowAlongSteps(db, followAlongId);
+  const status: FollowAlongStatus = steps.every((step) => step.done)
+    ? "completed"
+    : steps.some((step) => step.done)
+      ? "in_progress"
+      : "not_started";
+  db.prepare("UPDATE follow_alongs SET status = ?, updated_at = ? WHERE id = ?").run(status, ts, followAlongId);
+  return mapFollowAlongStep(
+    db.prepare("SELECT * FROM follow_along_steps WHERE id = ?").get(stepId) as Record<string, unknown>,
+  );
+}
+
 export function assertCourseUrl(url: string): void {
+  assertHttpUrl(url, "Enter an http or https course URL.");
+}
+
+export function assertFollowAlongUrl(url: string): void {
+  assertHttpUrl(url, "Enter an http or https follow-along URL.");
+}
+
+function assertHttpUrl(url: string, message: string): void {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    throw new AppError("Enter an http or https course URL.", "invalid_url", 400);
+    throw new AppError(message, "invalid_url", 400);
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new AppError("Enter an http or https course URL.", "invalid_url", 400);
+    throw new AppError(message, "invalid_url", 400);
   }
 }
 

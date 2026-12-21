@@ -32,6 +32,7 @@ const KIND_LABEL: Record<FieldKind, string> = {
   book: "Book",
   article: "Article",
   course: "Course",
+  followAlong: "Follow-along",
   workshop: "Project",
 };
 
@@ -185,7 +186,7 @@ export function FieldView({
   if (!groups.length) {
     return (
       <div className="field-viewport">
-        <p className="field-empty">Assign a category to a book, an article, or a course and it shows up here.</p>
+        <p className="field-empty">Assign a category to a book, an article, a course, or a follow-along and it shows up here.</p>
       </div>
     );
   }

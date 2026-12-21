@@ -71,6 +71,35 @@ export const CourseLessonSchema = z.object({
 });
 export type CourseLesson = z.infer<typeof CourseLessonSchema>;
 
+export const followAlongStatuses = ["not_started", "in_progress", "completed"] as const;
+export const FollowAlongStatusSchema = z.enum(followAlongStatuses);
+export type FollowAlongStatus = z.infer<typeof FollowAlongStatusSchema>;
+
+export const FollowAlongSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  url: z.string(),
+  note: z.string().nullable(),
+  category: z.string().nullable(),
+  priority: PrioritySchema,
+  status: FollowAlongStatusSchema,
+  stepsConfirmed: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type FollowAlong = z.infer<typeof FollowAlongSchema>;
+
+export const FollowAlongStepSchema = z.object({
+  id: z.string().uuid(),
+  followAlongId: z.string().uuid(),
+  position: z.number().int(),
+  title: z.string(),
+  done: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type FollowAlongStep = z.infer<typeof FollowAlongStepSchema>;
+
 export const workshopColumns = ["todo", "in_progress", "test", "done"] as const;
 export const WorkshopColumnSchema = z.enum(workshopColumns);
 export type WorkshopColumn = z.infer<typeof WorkshopColumnSchema>;
@@ -164,6 +193,43 @@ export type ActiveCourse = z.infer<typeof ActiveCourseSchema>;
 
 const SKIP_TITLE =
   /^(home|menu|login|log in|sign in|sign up|search|navigation|skip to content|cookie|privacy|contact|next|previous)$/i;
+
+/** GitHub owner and repository from a github.com link. Null for any other URL. */
+export function githubRepo(url: string): { owner: string; repo: string } | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+  if (host !== "github.com") return null;
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  if (parts.length < 2) return null;
+  const owner = parts[0];
+  const repo = parts[1].replace(/\.git$/i, "");
+  if (!owner || !repo) return null;
+  return { owner, repo };
+}
+
+/** Markdown headings from a README. Nothing is invented, and a short list is left empty. */
+export function stepsFromReadme(markdown: string): string[] {
+  const titles: string[] = [];
+  for (const line of markdown.split(/\r?\n/)) {
+    const match = line.match(/^\s{0,3}#{1,3}\s+(.+?)\s*#*\s*$/);
+    if (!match) continue;
+    const title = match[1]
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/[`*_]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (title.length < 2 || title.length > 180) continue;
+    if (titles.some((item) => item.toLowerCase() === title.toLowerCase())) continue;
+    titles.push(title);
+    if (titles.length >= 80) break;
+  }
+  return titles.length >= 2 ? titles : [];
+}
 
 /** One lesson title per line. Bullets and numbers are stripped. Nothing is invented. */
 export function parseLessonList(text: string): string[] {
@@ -653,7 +719,7 @@ export function lessonProgress(done: number, total: number): number {
   return Math.min(1, Math.max(0, done / total));
 }
 
-export const fieldKinds = ["book", "article", "course", "workshop"] as const;
+export const fieldKinds = ["book", "article", "course", "followAlong", "workshop"] as const;
 export const FieldKindSchema = z.enum(fieldKinds);
 export type FieldKind = z.infer<typeof FieldKindSchema>;
 
@@ -780,6 +846,15 @@ export function pageSegments(read: number, total: number): number[] {
 /** One segment per lesson. No lessons means no segments yet. */
 export function courseSegments(lessons: { done: boolean }[]): number[] {
   return lessons.map((lesson) => (lesson.done ? 1 : 0));
+}
+
+/** Confirmed steps each become a segment. With no step list, the follow-along is one segment. */
+export function followAlongSegments(
+  status: FollowAlongStatus,
+  steps: { done: boolean }[],
+): number[] {
+  if (steps.length) return steps.map((step) => (step.done ? 1 : 0));
+  return [status === "completed" ? 1 : 0];
 }
 
 export function articleSegments(progressPercent: number): number[] {
