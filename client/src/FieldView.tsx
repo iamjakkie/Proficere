@@ -33,6 +33,7 @@ const KIND_LABEL: Record<FieldKind, string> = {
   article: "Article",
   course: "Course",
   followAlong: "Follow-along",
+  video: "Video",
   workshop: "Project",
 };
 
@@ -157,7 +158,7 @@ function fillPercent(segments: number[]): number {
 }
 
 function ResourceBar({ item, color }: { item: FieldResource; color: string }) {
-  if (item.pages) return <Meter pct={fillPercent(item.segments)} color={color} />;
+  if (item.pages || item.watch) return <Meter pct={fillPercent(item.segments)} color={color} />;
   if (item.kind === "article") return <Meter pct={Math.round((item.segments[0] ?? 0) * 100)} color={color} />;
   return <SegmentBar segments={item.segments} color={color} />;
 }
@@ -186,7 +187,7 @@ export function FieldView({
   if (!groups.length) {
     return (
       <div className="field-viewport">
-        <p className="field-empty">Assign a category to a book, an article, a course, or a follow-along and it shows up here.</p>
+        <p className="field-empty">Assign a category to a book, an article, a course, a follow-along, or a video and it shows up here.</p>
       </div>
     );
   }
@@ -208,7 +209,7 @@ export function FieldView({
                 </div>
                 <FieldList scroll={group.items.length > FIELD_LIST_LIMIT}>
                   {group.items.map((item) => {
-                    const figure = fieldFigure(item.kind, item.segments, item.pages);
+                    const figure = fieldFigure(item.kind, item.segments, item.pages, item.watch);
                     const done = resourceComplete(item.segments);
                     return (
                       <li key={`${item.kind}:${item.id}`}>
@@ -260,7 +261,7 @@ export function FieldView({
             {KIND_LABEL[tip.item.kind]}
             {tip.item.providerLabel ? ` · ${tip.item.providerLabel}` : ""} · {tip.category}
             {tip.item.priority === "none" ? "" : tip.item.priority === "top" ? " · Top" : " · High"}
-            {resourceComplete(tip.item.segments) ? " · Done" : ""} · {fieldFigure(tip.item.kind, tip.item.segments, tip.item.pages)}
+            {resourceComplete(tip.item.segments) ? " · Done" : ""} · {fieldFigure(tip.item.kind, tip.item.segments, tip.item.pages, tip.item.watch)}
           </p>
           <ResourceBar item={tip.item} color={tip.color} />
         </div>

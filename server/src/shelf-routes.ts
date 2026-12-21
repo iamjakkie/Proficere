@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import {
   AppError,
+  watchTotals,
   WorkshopColumnSchema,
   WorkshopPlanSchema,
 } from "@progress-island/shared";
@@ -53,6 +54,20 @@ import {
 } from "./shelf-store.js";
 import { fetchFollowAlongSteps } from "./follow-along.js";
 import { fetchLessonTitles } from "./syllabus.js";
+import {
+  createVideo,
+  deleteVideo,
+  getVideo,
+  listChildVideos,
+  listVideoItems,
+  listVideos,
+  recordVideoWatch,
+  setVideoCategory,
+  setVideoPriority,
+  syncPlaylistItems,
+  updateVideo,
+  videoWatchParts,
+} from "./video-store.js";
 
 function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -348,6 +363,125 @@ export function registerShelfRoutes(app: Express, db: Db): void {
     asyncHandler(async (req, res) => {
       const body = z.object({ done: z.boolean() }).parse(req.body);
       res.json({ step: setFollowAlongStepDone(db, req.params.id, req.params.stepId, body.done) });
+    }),
+  );
+
+  app.get("/api/videos", (_req, res) => {
+    const videos = listVideos(db).map((video) => {
+      const totals = watchTotals(videoWatchParts(db, video));
+      return { ...video, watchedSeconds: totals.watchedSeconds, durationSeconds: totals.durationSeconds || null };
+    });
+    res.json({ videos });
+  });
+
+  app.post(
+    "/api/videos",
+    asyncHandler(async (req, res) => {
+      const body = z
+        .object({
+          title: z.string().optional().nullable(),
+          url: z.string().min(1),
+          note: z.string().optional().nullable(),
+          parentId: z.string().uuid().optional().nullable(),
+        })
+        .parse(req.body);
+      res.status(201).json({ video: await createVideo(db, body) });
+    }),
+  );
+
+  app.get(
+    "/api/videos/:id",
+    asyncHandler(async (req, res) => {
+      const video = getVideo(db, req.params.id);
+      const totals = watchTotals(videoWatchParts(db, video));
+      res.json({
+        video: { ...video, watchedSeconds: totals.watchedSeconds, durationSeconds: totals.durationSeconds || video.durationSeconds },
+        items: listVideoItems(db, video.id),
+        children: listChildVideos(db, video.id).map((child) => {
+          const childTotals = watchTotals(videoWatchParts(db, child));
+          return { ...child, watchedSeconds: childTotals.watchedSeconds, durationSeconds: childTotals.durationSeconds || null };
+        }),
+      });
+    }),
+  );
+
+  app.patch(
+    "/api/videos/:id",
+    asyncHandler(async (req, res) => {
+      const body = z
+        .object({
+          title: z.string().min(1).optional(),
+          note: z.string().nullable().optional(),
+        })
+        .parse(req.body);
+      res.json({ video: updateVideo(db, req.params.id, body) });
+    }),
+  );
+
+  app.delete(
+    "/api/videos/:id",
+    asyncHandler(async (req, res) => {
+      deleteVideo(db, req.params.id);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.put(
+    "/api/videos/:id/category",
+    asyncHandler(async (req, res) => {
+      const body = z.object({ category: z.string().min(1).max(40).nullable() }).parse(req.body);
+      res.json({ video: setVideoCategory(db, req.params.id, body.category) });
+    }),
+  );
+
+  app.put(
+    "/api/videos/:id/priority",
+    asyncHandler(async (req, res) => {
+      const body = z.object({ priority: z.enum(["none", "high", "top"]) }).parse(req.body);
+      res.json({ video: setVideoPriority(db, req.params.id, body.priority) });
+    }),
+  );
+
+  app.post(
+    "/api/videos/:id/watch",
+    asyncHandler(async (req, res) => {
+      const body = z
+        .object({
+          watchedSeconds: z.number().min(0),
+          durationSeconds: z.number().positive().nullable().optional(),
+          youtubeId: z.string().min(1).nullable().optional(),
+        })
+        .parse(req.body);
+      res.json(recordVideoWatch(db, req.params.id, body));
+    }),
+  );
+
+  app.post(
+    "/api/videos/:id/items",
+    asyncHandler(async (req, res) => {
+      const body = z
+        .object({
+          items: z.array(
+            z.object({
+              youtubeId: z.string().min(1),
+              title: z.string().optional().default(""),
+              durationSeconds: z.number().int().positive().nullable().optional(),
+            }),
+          ),
+        })
+        .parse(req.body);
+      res.json({
+        items: await syncPlaylistItems(
+          db,
+          req.params.id,
+          body.items.map((item) => ({
+            youtubeId: item.youtubeId,
+            title: item.title,
+            durationSeconds: item.durationSeconds ?? null,
+          })),
+        ),
+        video: getVideo(db, req.params.id),
+      });
     }),
   );
 

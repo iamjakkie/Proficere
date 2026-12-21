@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { chapterPdfSpan, creditedPdfPage, type ReadingChapter } from "./reading.js";
 import { crashCourseTopicUrl, udacityCourseUrl } from "./syllabus-extract.js";
+import { formatWatchTime } from "./youtube.js";
 
 export const priorities = ["none", "high", "top"] as const;
 export const PrioritySchema = z.enum(priorities);
@@ -719,7 +720,7 @@ export function lessonProgress(done: number, total: number): number {
   return Math.min(1, Math.max(0, done / total));
 }
 
-export const fieldKinds = ["book", "article", "course", "followAlong", "workshop"] as const;
+export const fieldKinds = ["book", "article", "course", "followAlong", "video", "workshop"] as const;
 export const FieldKindSchema = z.enum(fieldKinds);
 export type FieldKind = z.infer<typeof FieldKindSchema>;
 
@@ -737,6 +738,14 @@ export const FieldResourceSchema = z.object({
   segments: z.array(z.number().min(0).max(1)),
   /** The segments are PDF pages, so the figure is pages read over the page count. */
   pages: z.boolean().optional(),
+  /** Furthest watched time and known length, in seconds. */
+  watch: z
+    .object({
+      watchedSeconds: z.number().int().min(0),
+      durationSeconds: z.number().int().min(0),
+    })
+    .nullable()
+    .optional(),
 });
 export type FieldResource = z.infer<typeof FieldResourceSchema>;
 
@@ -945,7 +954,15 @@ export function courseProvider(url: string): { id: string; label: string } {
   return { id: "link", label: label || "Course" };
 }
 
-export function fieldFigure(kind: FieldKind, segments: number[], pages = false): string {
+export function fieldFigure(
+  kind: FieldKind,
+  segments: number[],
+  pages = false,
+  watch?: { watchedSeconds: number; durationSeconds: number } | null,
+): string {
+  if (watch && watch.durationSeconds > 0) {
+    return `${formatWatchTime(watch.watchedSeconds)}/${formatWatchTime(watch.durationSeconds)}`;
+  }
   if (kind === "article" && !pages) return `${Math.round((segments[0] ?? 0) * 100)}%`;
   return `${finishedSegmentCount(segments)}/${segments.length}`;
 }

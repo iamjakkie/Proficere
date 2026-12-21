@@ -16,5 +16,6 @@ export * from "./derivation.js";
 export * from "./plane.js";
 export * from "./pdf-book.js";
 export * from "./shelf.js";
+export * from "./youtube.js";
 export * from "./syllabus-extract.js";
 export * from "./week.js";

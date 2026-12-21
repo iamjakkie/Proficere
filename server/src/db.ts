@@ -330,6 +330,39 @@ CREATE TABLE follow_along_steps (
 );
 `,
   },
+  {
+    version: 11,
+    sql: `
+CREATE TABLE videos (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  url TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  youtube_id TEXT NOT NULL,
+  note TEXT,
+  category TEXT,
+  priority TEXT NOT NULL DEFAULT 'none',
+  parent_id TEXT,
+  duration_seconds INTEGER,
+  watched_seconds INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'not_started',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE video_items (
+  id TEXT PRIMARY KEY,
+  video_id TEXT NOT NULL,
+  youtube_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  duration_seconds INTEGER,
+  watched_seconds INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`,
+  },
 ];
 
 export type Db = Database.Database;
