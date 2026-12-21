@@ -10,6 +10,9 @@ import {
   compareFieldItems,
   courseProvider,
   courseSegments,
+  followAlongSegments,
+  githubRepo,
+  stepsFromReadme,
   exerciseHitsFromJson,
   fieldFigure,
   resourceComplete,
@@ -277,6 +280,13 @@ describe("shelf helpers", () => {
     expect(order.map((item) => item.title)).toEqual(["Halfway", "Late", "Done top", "Done none"]);
     expect(workshopSegments([{ column: "done" }, { column: "todo" }, { column: "test" }])).toEqual([1, 0, 0]);
     expect(fieldFigure("workshop", [1, 0, 0])).toBe("1/3");
+    expect(followAlongSegments("completed", [])).toEqual([1]);
+    expect(followAlongSegments("in_progress", [])).toEqual([0]);
+    expect(followAlongSegments("not_started", [{ done: true }, { done: false }])).toEqual([1, 0]);
+    expect(githubRepo("https://github.com/iamjakkie/Proficere")).toEqual({ owner: "iamjakkie", repo: "Proficere" });
+    expect(githubRepo("https://example.edu/course")).toBeNull();
+    expect(stepsFromReadme("# Title\n\n## Setup\n\n## Train\n")).toEqual(["Title", "Setup", "Train"]);
+    expect(stepsFromReadme("# Only one heading\n")).toEqual([]);
     expect(cleanPriority("top")).toBe("top");
     expect(cleanPriority("later")).toBe("none");
     expect(priorityRank("top")).toBeLessThan(priorityRank("high"));

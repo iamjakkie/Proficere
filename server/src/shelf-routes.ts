@@ -20,16 +20,25 @@ import {
   setArticlePriority,
   setCourseCategory,
   setCoursePriority,
+  setFollowAlongCategory,
+  setFollowAlongPriority,
+  setFollowAlongStepDone,
   createArticle,
+  confirmFollowAlongSteps,
   createCourse,
+  createFollowAlong,
   deleteCourse,
+  deleteFollowAlong,
   createWorkshopCard,
   createWorkshopProject,
   getArticle,
   getCourse,
+  getFollowAlong,
   getWorkshopProject,
   listArticles,
   listCourses,
+  listFollowAlongSteps,
+  listFollowAlongs,
   listLessons,
   listWorkshopCards,
   listWorkshopProjects,
@@ -38,9 +47,11 @@ import {
   rejectSuggestion,
   setLessonDone,
   updateArticle,
+  updateFollowAlong,
   updateWorkshopCard,
   updateWorkshopProject,
 } from "./shelf-store.js";
+import { fetchFollowAlongSteps } from "./follow-along.js";
 import { fetchLessonTitles } from "./syllabus.js";
 
 function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) {
@@ -235,6 +246,108 @@ export function registerShelfRoutes(app: Express, db: Db): void {
     asyncHandler(async (req, res) => {
       const body = z.object({ done: z.boolean() }).parse(req.body);
       res.json({ lesson: setLessonDone(db, req.params.id, req.params.lessonId, body.done) });
+    }),
+  );
+
+  app.get("/api/follow-alongs", (_req, res) => {
+    const followAlongs = listFollowAlongs(db).map((item) => {
+      const steps = listFollowAlongSteps(db, item.id);
+      return {
+        ...item,
+        stepCount: steps.length,
+        doneCount: steps.filter((step) => step.done).length,
+      };
+    });
+    res.json({ followAlongs });
+  });
+
+  app.post(
+    "/api/follow-alongs/preview",
+    asyncHandler(async (req, res) => {
+      const body = z.object({ url: z.string().min(1) }).parse(req.body);
+      res.json(await fetchFollowAlongSteps(body.url));
+    }),
+  );
+
+  app.post(
+    "/api/follow-alongs",
+    asyncHandler(async (req, res) => {
+      const body = z
+        .object({
+          title: z.string().min(1),
+          url: z.string().min(1),
+          note: z.string().optional().nullable(),
+        })
+        .parse(req.body);
+      res.status(201).json({ followAlong: createFollowAlong(db, body) });
+    }),
+  );
+
+  app.get(
+    "/api/follow-alongs/:id",
+    asyncHandler(async (req, res) => {
+      const followAlong = getFollowAlong(db, req.params.id);
+      res.json({ followAlong, steps: listFollowAlongSteps(db, followAlong.id) });
+    }),
+  );
+
+  app.patch(
+    "/api/follow-alongs/:id",
+    asyncHandler(async (req, res) => {
+      const body = z
+        .object({
+          title: z.string().min(1).optional(),
+          note: z.string().nullable().optional(),
+          status: z.enum(["not_started", "in_progress", "completed"]).optional(),
+        })
+        .parse(req.body);
+      res.json({ followAlong: updateFollowAlong(db, req.params.id, body) });
+    }),
+  );
+
+  app.delete(
+    "/api/follow-alongs/:id",
+    asyncHandler(async (req, res) => {
+      deleteFollowAlong(db, req.params.id);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.put(
+    "/api/follow-alongs/:id/category",
+    asyncHandler(async (req, res) => {
+      const body = z.object({ category: z.string().min(1).max(40).nullable() }).parse(req.body);
+      res.json({ followAlong: setFollowAlongCategory(db, req.params.id, body.category) });
+    }),
+  );
+
+  app.put(
+    "/api/follow-alongs/:id/priority",
+    asyncHandler(async (req, res) => {
+      const body = z.object({ priority: z.enum(["none", "high", "top"]) }).parse(req.body);
+      res.json({ followAlong: setFollowAlongPriority(db, req.params.id, body.priority) });
+    }),
+  );
+
+  app.post(
+    "/api/follow-alongs/:id/steps/confirm",
+    asyncHandler(async (req, res) => {
+      const body = z
+        .object({
+          titles: z.array(z.string()),
+          category: z.string().min(1).max(40).nullable().optional(),
+        })
+        .parse(req.body);
+      const titles = body.titles.map((title) => title.trim()).filter((title) => title.length > 0);
+      res.json(confirmFollowAlongSteps(db, req.params.id, titles, body.category));
+    }),
+  );
+
+  app.patch(
+    "/api/follow-alongs/:id/steps/:stepId",
+    asyncHandler(async (req, res) => {
+      const body = z.object({ done: z.boolean() }).parse(req.body);
+      res.json({ step: setFollowAlongStepDone(db, req.params.id, req.params.stepId, body.done) });
     }),
   );
 

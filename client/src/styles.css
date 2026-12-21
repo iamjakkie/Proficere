@@ -1563,6 +1563,10 @@ body:has(.field-page) {
   border-top: 4px solid #8d8680;
 }
 
+.follow-shelf {
+  border-top: 4px solid #5b7c99;
+}
+
 .workbook-shelf {
   border-top: 4px solid #7ea0c4;
 }
@@ -1610,6 +1614,7 @@ body:has(.field-page) {
 
 .article-shelf textarea,
 .course-shelf textarea,
+.follow-shelf textarea,
 .workbook-shelf textarea,
 .workshop-shelf textarea,
 .kanban-card textarea {

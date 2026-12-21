@@ -9,13 +9,23 @@ export function KindMark({
   provider: string | null;
   label: string | null;
 }) {
-  const name = kind === "course" ? label || "Course" : kind === "book" ? "Book" : kind === "article" ? "Article" : "Project";
+  const name =
+    kind === "course"
+      ? label || "Course"
+      : kind === "followAlong"
+        ? label || "Follow-along"
+        : kind === "book"
+          ? "Book"
+          : kind === "article"
+            ? "Article"
+            : "Project";
   return (
     <span className="kind-mark" title={name} aria-label={name}>
       {kind === "book" ? <BookIcon /> : null}
       {kind === "article" ? <ScrollIcon /> : null}
       {kind === "workshop" ? <BoardIcon /> : null}
       {kind === "course" ? <ProviderIcon id={provider} /> : null}
+      {kind === "followAlong" ? <RepoIcon /> : null}
     </span>
   );
 }
@@ -51,6 +61,22 @@ function ScrollIcon() {
         strokeWidth="1.3"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+function RepoIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M3.2 3.2h6.2L12.8 6.6v6.2H3.2V3.2z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path d="M9.2 3.2v3.4h3.6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M5.2 9.2h5.6M5.2 11.2h3.6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   );
 }

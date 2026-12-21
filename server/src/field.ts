@@ -6,13 +6,23 @@ import {
   cleanPriority,
   courseProvider,
   courseSegments,
+  followAlongSegments,
+  githubRepo,
   growthForBook,
   pageSegments,
   workshopSegments,
   type FieldResource,
 } from "@progress-island/shared";
 import type { Db } from "./db.js";
-import { listArticles, listCourses, listLessons, listWorkshopCards, listWorkshopProjects } from "./shelf-store.js";
+import {
+  listArticles,
+  listCourses,
+  listFollowAlongSteps,
+  listFollowAlongs,
+  listLessons,
+  listWorkshopCards,
+  listWorkshopProjects,
+} from "./shelf-store.js";
 import { listBooks, listCategories, listChapters } from "./store.js";
 
 function assigned(category: string | null, ids: Set<string>): string | null {
@@ -20,7 +30,7 @@ function assigned(category: string | null, ids: Set<string>): string | null {
   return category;
 }
 
-/** Books, articles, courses, and workshop projects for the home field. Exercise sheets and exams are not included. */
+/** Books, articles, courses, follow-alongs, and workshop projects for the home field. Exercise sheets and exams are not included. */
 export function fieldResources(db: Db): FieldResource[] {
   const ids = new Set(listCategories(db).map((category) => category.id));
   const resources: FieldResource[] = [];
@@ -72,6 +82,22 @@ export function fieldResources(db: Db): FieldResource[] {
       provider: provider.id,
       providerLabel: provider.label,
       segments: courseSegments(lessons),
+    });
+  }
+
+  for (const followAlong of listFollowAlongs(db)) {
+    const steps = listFollowAlongSteps(db, followAlong.id);
+    const github = Boolean(githubRepo(followAlong.url));
+    resources.push({
+      id: followAlong.id,
+      kind: "followAlong",
+      title: followAlong.title,
+      category: assigned(followAlong.category, ids),
+      href: `/follow-alongs/${followAlong.id}`,
+      priority: followAlong.priority,
+      provider: github ? "github" : null,
+      providerLabel: github ? "GitHub" : "Follow-along",
+      segments: followAlongSegments(followAlong.status, steps),
     });
   }
 

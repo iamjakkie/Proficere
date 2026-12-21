@@ -9,9 +9,11 @@ import { openDatabase } from "./db.js";
 import { maybeSearch } from "./exercise-search.js";
 import { fieldResources } from "./field.js";
 import {
+  confirmFollowAlongSteps,
   confirmLessons,
   createArticle,
   createCourse,
+  createFollowAlong,
   createWorkshopCard,
   createWorkshopProject,
   setArticleCategory,
@@ -77,6 +79,11 @@ describe("articles, courses, workshop, and exercise suggestions", () => {
     const article = createArticle(source.db, { title: "A note on filters" });
     const course = createCourse(source.db, { title: "Public course", url: "https://example.edu/course" });
     confirmLessons(source.db, course.id, ["Lesson one"]);
+    const follow = createFollowAlong(source.db, {
+      title: "Filter repo",
+      url: "https://github.com/example/filters",
+    });
+    confirmFollowAlongSteps(source.db, follow.id, ["Clone", "Run"]);
     const project = createWorkshopProject(source.db, { title: "Filter bench", category: "Signals", tags: ["kalman"] });
     const card = createWorkshopCard(source.db, project.id, { title: "Write the sketch", column: "todo" });
     updateWorkshopCard(source.db, card.id, { column: "done" });
@@ -90,6 +97,8 @@ describe("articles, courses, workshop, and exercise suggestions", () => {
     expect(backup.payload.articles).toHaveLength(1);
     expect(backup.payload.courses).toHaveLength(1);
     expect(backup.payload.course_lessons).toHaveLength(1);
+    expect(backup.payload.follow_alongs).toHaveLength(1);
+    expect(backup.payload.follow_along_steps).toHaveLength(2);
     expect(backup.payload.workshop_cards).toHaveLength(1);
     expect(backup.payload.exercise_suggestions).toHaveLength(1);
     expect(backup.payload.books).toHaveLength(1);
@@ -106,6 +115,8 @@ describe("articles, courses, workshop, and exercise suggestions", () => {
     delete legacy.payload.articles;
     delete legacy.payload.courses;
     delete legacy.payload.course_lessons;
+    delete legacy.payload.follow_alongs;
+    delete legacy.payload.follow_along_steps;
     delete legacy.payload.workshop_projects;
     delete legacy.payload.workshop_cards;
     delete legacy.payload.exercise_suggestions;
@@ -153,6 +164,42 @@ describe("articles, courses, workshop, and exercise suggestions", () => {
     expect(left.n).toBe(0);
     const list = await request(app).get("/api/courses").expect(200);
     expect(list.body.courses).toHaveLength(0);
+  });
+
+  it("persists follow-along steps and keeps an unlisted repo as one item", async () => {
+    const h = tempDb();
+    handles.push(h);
+    const app = createApp(h.db);
+    const created = await request(app)
+      .post("/api/follow-alongs")
+      .send({ title: "Tiny repo", url: "https://github.com/example/tiny" })
+      .expect(201);
+    const id = created.body.followAlong.id as string;
+    expect(created.body.followAlong.status).toBe("not_started");
+    const started = await request(app).patch(`/api/follow-alongs/${id}`).send({ status: "in_progress" }).expect(200);
+    expect(started.body.followAlong.status).toBe("in_progress");
+    const confirmed = await request(app)
+      .post(`/api/follow-alongs/${id}/steps/confirm`)
+      .send({ titles: ["Clone", "Train"], category: "fusion" })
+      .expect(200);
+    expect(confirmed.body.followAlong.category).toBe("fusion");
+    expect(confirmed.body.steps).toHaveLength(2);
+    await request(app).patch(`/api/follow-alongs/${id}`).send({ status: "completed" }).expect(400);
+    const first = confirmed.body.steps[0];
+    const done = await request(app)
+      .patch(`/api/follow-alongs/${id}/steps/${first.id}`)
+      .send({ done: true })
+      .expect(200);
+    expect(done.body.step.done).toBe(true);
+    const field = fieldResources(h.db).find((item) => item.id === id);
+    expect(field?.kind).toBe("followAlong");
+    expect(field?.segments).toEqual([1, 0]);
+    await request(app).delete(`/api/follow-alongs/${id}`).expect(200);
+    await request(app).get(`/api/follow-alongs/${id}`).expect(404);
+    const left = h.db.prepare("SELECT COUNT(*) AS n FROM follow_along_steps WHERE follow_along_id = ?").get(id) as {
+      n: number;
+    };
+    expect(left.n).toBe(0);
   });
 
   it("moves a workshop card between columns", async () => {

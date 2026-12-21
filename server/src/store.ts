@@ -1474,6 +1474,7 @@ export function removeCategory(db: Db, id: string): BookCategory[] {
     }
     db.prepare("UPDATE articles SET category = NULL WHERE category = ?").run(id);
     db.prepare("UPDATE courses SET category = NULL WHERE category = ?").run(id);
+    db.prepare("UPDATE follow_alongs SET category = NULL WHERE category = ?").run(id);
   });
   apply();
   return next;
@@ -1645,6 +1646,8 @@ export function exportBackup(db: Db) {
     "articles",
     "courses",
     "course_lessons",
+    "follow_alongs",
+    "follow_along_steps",
     "workshop_projects",
     "workshop_cards",
     "exercise_suggestions",
@@ -1684,6 +1687,8 @@ export function restoreBackup(db: Db, backup: { payload?: Record<string, unknown
     "articles",
     "courses",
     "course_lessons",
+    "follow_alongs",
+    "follow_along_steps",
     "workshop_projects",
     "workshop_cards",
     "exercise_suggestions",

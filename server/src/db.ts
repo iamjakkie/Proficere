@@ -303,6 +303,33 @@ ALTER TABLE courses ADD COLUMN priority TEXT NOT NULL DEFAULT 'none';
 ALTER TABLE workshop_projects ADD COLUMN priority TEXT NOT NULL DEFAULT 'none';
 `,
   },
+  {
+    version: 10,
+    sql: `
+CREATE TABLE follow_alongs (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  url TEXT NOT NULL,
+  note TEXT,
+  category TEXT,
+  priority TEXT NOT NULL DEFAULT 'none',
+  status TEXT NOT NULL DEFAULT 'not_started',
+  steps_confirmed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE follow_along_steps (
+  id TEXT PRIMARY KEY,
+  follow_along_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`,
+  },
 ];
 
 export type Db = Database.Database;
