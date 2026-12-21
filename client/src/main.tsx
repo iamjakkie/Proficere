@@ -18,6 +18,9 @@ import { CoursesPage } from "./pages/CoursesPage";
 import { CoursePage } from "./pages/CoursePage";
 import { FollowAlongsPage } from "./pages/FollowAlongsPage";
 import { FollowAlongPage } from "./pages/FollowAlongPage";
+import { VideosPage } from "./pages/VideosPage";
+import { VideoPage } from "./pages/VideoPage";
+import { VideoWatchPage } from "./pages/VideoWatchPage";
 import { WorkshopPage } from "./pages/WorkshopPage";
 import { WorkshopBoardPage } from "./pages/WorkshopBoardPage";
 import "./styles.css";
@@ -43,6 +46,9 @@ const router = createBrowserRouter([
       { path: "courses/:id", element: <CoursePage /> },
       { path: "follow-alongs", element: <FollowAlongsPage /> },
       { path: "follow-alongs/:id", element: <FollowAlongPage /> },
+      { path: "videos", element: <VideosPage /> },
+      { path: "videos/:id", element: <VideoPage /> },
+      { path: "videos/:id/watch", element: <VideoWatchPage /> },
       { path: "workshop", element: <WorkshopPage /> },
       { path: "workshop/:id", element: <WorkshopBoardPage /> },
     ],

@@ -117,6 +117,8 @@ describe("articles, courses, workshop, and exercise suggestions", () => {
     delete legacy.payload.course_lessons;
     delete legacy.payload.follow_alongs;
     delete legacy.payload.follow_along_steps;
+    delete legacy.payload.videos;
+    delete legacy.payload.video_items;
     delete legacy.payload.workshop_projects;
     delete legacy.payload.workshop_cards;
     delete legacy.payload.exercise_suggestions;
@@ -200,6 +202,35 @@ describe("articles, courses, workshop, and exercise suggestions", () => {
       n: number;
     };
     expect(left.n).toBe(0);
+  });
+
+  it("keeps the furthest watched second and measures a video by its length", async () => {
+    const h = tempDb();
+    handles.push(h);
+    const app = createApp(h.db);
+    const created = await request(app)
+      .post("/api/videos")
+      .send({ title: "Long lecture", url: "https://www.youtube.com/watch?v=dQw4w9wgGcQ" })
+      .expect(201);
+    const id = created.body.video.id as string;
+    expect(created.body.video.kind).toBe("video");
+    await request(app).put(`/api/videos/${id}/category`).send({ category: "fusion" }).expect(200);
+    const first = await request(app)
+      .post(`/api/videos/${id}/watch`)
+      .send({ watchedSeconds: 40, durationSeconds: 120 })
+      .expect(200);
+    expect(first.body.video.watchedSeconds).toBe(40);
+    const back = await request(app)
+      .post(`/api/videos/${id}/watch`)
+      .send({ watchedSeconds: 12, durationSeconds: 120 })
+      .expect(200);
+    expect(back.body.video.watchedSeconds).toBe(40);
+    const field = fieldResources(h.db).find((item) => item.id === id);
+    expect(field?.kind).toBe("video");
+    expect(field?.watch).toEqual({ watchedSeconds: 40, durationSeconds: 120 });
+    expect(field?.href).toBe(`/videos/${id}/watch`);
+    await request(app).delete(`/api/videos/${id}`).expect(200);
+    await request(app).get(`/api/videos/${id}`).expect(404);
   });
 
   it("moves a workshop card between columns", async () => {

@@ -12,8 +12,10 @@ export function KindMark({
   const name =
     kind === "course"
       ? label || "Course"
-      : kind === "followAlong"
+        : kind === "followAlong"
         ? label || "Follow-along"
+        : kind === "video"
+          ? label || "Video"
         : kind === "book"
           ? "Book"
           : kind === "article"
@@ -26,6 +28,7 @@ export function KindMark({
       {kind === "workshop" ? <BoardIcon /> : null}
       {kind === "course" ? <ProviderIcon id={provider} /> : null}
       {kind === "followAlong" ? <RepoIcon /> : null}
+      {kind === "video" ? <VideoIcon /> : null}
     </span>
   );
 }
@@ -77,6 +80,15 @@ function RepoIcon() {
       />
       <path d="M9.2 3.2v3.4h3.6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
       <path d="M5.2 9.2h5.6M5.2 11.2h3.6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function VideoIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="2.2" y="3.2" width="11.6" height="9.6" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M6.6 6.1v3.8L10.2 8 6.6 6.1z" fill="currentColor" />
     </svg>
   );
 }

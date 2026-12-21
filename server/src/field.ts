@@ -10,6 +10,8 @@ import {
   githubRepo,
   growthForBook,
   pageSegments,
+  watchSegments,
+  watchTotals,
   workshopSegments,
   type FieldResource,
 } from "@progress-island/shared";
@@ -23,6 +25,7 @@ import {
   listWorkshopCards,
   listWorkshopProjects,
 } from "./shelf-store.js";
+import { listVideos, videoWatchParts } from "./video-store.js";
 import { listBooks, listCategories, listChapters } from "./store.js";
 
 function assigned(category: string | null, ids: Set<string>): string | null {
@@ -30,7 +33,7 @@ function assigned(category: string | null, ids: Set<string>): string | null {
   return category;
 }
 
-/** Books, articles, courses, follow-alongs, and workshop projects for the home field. Exercise sheets and exams are not included. */
+/** Books, articles, courses, follow-alongs, videos, and workshop projects for the home field. Exercise sheets and exams are not included. */
 export function fieldResources(db: Db): FieldResource[] {
   const ids = new Set(listCategories(db).map((category) => category.id));
   const resources: FieldResource[] = [];
@@ -98,6 +101,23 @@ export function fieldResources(db: Db): FieldResource[] {
       provider: github ? "github" : null,
       providerLabel: github ? "GitHub" : "Follow-along",
       segments: followAlongSegments(followAlong.status, steps),
+    });
+  }
+
+  for (const video of listVideos(db)) {
+    const parts = videoWatchParts(db, video);
+    const totals = watchTotals(parts);
+    resources.push({
+      id: video.id,
+      kind: "video",
+      title: video.title,
+      category: assigned(video.category, ids),
+      href: video.kind === "channel" ? `/videos/${video.id}` : `/videos/${video.id}/watch`,
+      priority: video.priority,
+      provider: "youtube",
+      providerLabel: video.kind === "playlist" ? "Playlist" : video.kind === "channel" ? "Channel" : "YouTube",
+      segments: watchSegments(parts),
+      watch: totals.durationSeconds > 0 ? totals : null,
     });
   }
 
