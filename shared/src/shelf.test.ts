@@ -5,6 +5,7 @@ import {
   articleSegments,
   bookPdfProgress,
   bookSegments,
+  compactPageSegments,
   pageSegments,
   cleanPriority,
   compareFieldItems,
@@ -241,6 +242,8 @@ describe("shelf helpers", () => {
     );
     expect(gnss).toEqual({ read: 56, total: 797 });
     expect(fieldFigure("book", pageSegments(gnss!.read, gnss!.total), true)).toBe("56/797");
+    expect(compactPageSegments(56, 797)).toEqual([56 / 797]);
+    expect(fieldFigure("book", compactPageSegments(56, 797), true, null, { done: 56, total: 797 })).toBe("56/797");
     expect(
       bookPdfProgress(
         [

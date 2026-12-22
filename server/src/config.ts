@@ -30,3 +30,12 @@ export function ensureDataDir(): void {
 export function aiConfigured(): boolean {
   return Boolean(config.openRouterKey && config.openRouterModel);
 }
+
+/**
+ * Milestone exams that pause reading. Off by default for now — set
+ * EXAMS_ENABLED=true in .env when you want them back.
+ */
+export function examsEnabled(): boolean {
+  const raw = process.env.EXAMS_ENABLED?.trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "on";
+}

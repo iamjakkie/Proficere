@@ -209,7 +209,7 @@ export function FieldView({
                 </div>
                 <FieldList scroll={group.items.length > FIELD_LIST_LIMIT}>
                   {group.items.map((item) => {
-                    const figure = fieldFigure(item.kind, item.segments, item.pages, item.watch);
+                    const figure = fieldFigure(item.kind, item.segments, item.pages, item.watch, item.progress);
                     const done = resourceComplete(item.segments);
                     return (
                       <li key={`${item.kind}:${item.id}`}>
@@ -261,7 +261,8 @@ export function FieldView({
             {KIND_LABEL[tip.item.kind]}
             {tip.item.providerLabel ? ` · ${tip.item.providerLabel}` : ""} · {tip.category}
             {tip.item.priority === "none" ? "" : tip.item.priority === "top" ? " · Top" : " · High"}
-            {resourceComplete(tip.item.segments) ? " · Done" : ""} · {fieldFigure(tip.item.kind, tip.item.segments, tip.item.pages, tip.item.watch)}
+            {resourceComplete(tip.item.segments) ? " · Done" : ""} ·{" "}
+            {fieldFigure(tip.item.kind, tip.item.segments, tip.item.pages, tip.item.watch, tip.item.progress)}
           </p>
           <ResourceBar item={tip.item} color={tip.color} />
         </div>
