@@ -9,7 +9,7 @@ import {
   QuizQuestionSchema,
 } from "@progress-island/shared";
 import { z } from "zod";
-import { aiConfigured, config } from "./config.js";
+import { aiConfigured, config, examsEnabled } from "./config.js";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const AUTH_URL = "https://openrouter.ai/api/v1/key";
@@ -32,6 +32,7 @@ export function getAiStatus(): AiStatus {
     hasKey: Boolean(config.openRouterKey),
     model: config.openRouterModel || null,
     lastError: null,
+    examsEnabled: examsEnabled(),
   };
 }
 

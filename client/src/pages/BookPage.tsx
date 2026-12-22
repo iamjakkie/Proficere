@@ -40,11 +40,14 @@ function ChapterExamLinks({
   bookId,
   chapterId,
   exams,
+  enabled,
 }: {
   bookId: string;
   chapterId: string;
   exams: ChapterExam[];
+  enabled: boolean;
 }) {
+  if (!enabled) return null;
   const matches = exams.filter((exam) => exam.chapterId === chapterId);
   if (matches.length === 0) {
     return (
@@ -105,6 +108,7 @@ export function BookPage() {
     examTitle: string | null;
   } | null>(null);
   const [exams, setExams] = useState<ChapterExam[]>([]);
+  const [examsOn, setExamsOn] = useState(false);
   const [, setIsland] = useState<IslandState | null>(null);
   const [paste, setPaste] = useState("");
   const [consent, setConsent] = useState(false);
@@ -127,10 +131,12 @@ export function BookPage() {
       draftOutline: OutlineChapter[] | null;
       dismissedSourceId: string | null;
       exams?: ChapterExam[];
+      examsEnabled?: boolean;
     }>(`/api/books/${id}`);
     setBook(data.book);
     setChapters(data.chapters);
     setExams(data.exams ?? []);
+    setExamsOn(Boolean(data.examsEnabled));
     setSource(data.source);
     await loadLibrary(data.book.title);
     const sourceUnused =
@@ -623,9 +629,9 @@ export function BookPage() {
                   Review pack
                 </Link>
               )}
-              <ChapterExamLinks bookId={book.id} chapterId={chapter.id} exams={exams} />
+              <ChapterExamLinks bookId={book.id} chapterId={chapter.id} exams={exams} enabled={examsOn} />
             </div>
-            {chapterNotice?.id === chapter.id && (
+            {examsOn && chapterNotice?.id === chapter.id && (
               <p className="banner danger" role="alert">
                 {chapterNotice.examChapterId && chapterNotice.examTitle ? (
                   <>

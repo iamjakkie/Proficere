@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { hasProse, isSubstantialChapter } from "@progress-island/shared";
-import { aiConfigured } from "./config.js";
+import { aiConfigured, examsEnabled } from "./config.js";
 import type { Db } from "./db.js";
 import { bookPdfFile } from "./library.js";
 import { generateReviewPackWithAi } from "./openrouter.js";
@@ -38,6 +38,7 @@ export function readingExamFailure(chapterId: string): string | null {
 
 /** Writes the milestone exam and waits. A failed attempt is remembered until this is called again. */
 export async function generateMilestoneExam(db: Db, chapterIds: string[]): Promise<void> {
+  if (!examsEnabled()) return;
   const primary = chapterIds[0];
   if (!primary) return;
   examFailures.delete(primary);
@@ -53,9 +54,9 @@ export async function generateMilestoneExam(db: Db, chapterIds: string[]): Promi
 
 /** Reviews and milestone exams run after the page is saved. A missing source skips quietly. */
 export function scheduleReadingFollowups(db: Db, followups: ReadingFollowups): void {
-  if (followups.reviewChapterIds.length === 0 && followups.examChapterIds.length === 0) return;
+  const examIds = examsEnabled() ? [...followups.examChapterIds] : [];
+  if (followups.reviewChapterIds.length === 0 && examIds.length === 0) return;
   const reviewIds = [...followups.reviewChapterIds];
-  const examIds = [...followups.examChapterIds];
   tail = tail
     .then(async () => {
       for (const chapterId of reviewIds) await ensureReview(db, chapterId);
@@ -99,7 +100,7 @@ async function ensureReview(db: Db, chapterId: string): Promise<void> {
 
 async function ensureExam(db: Db, chapterIds: string[]): Promise<void> {
   const primary = chapterIds[0];
-  if (!primary || examRunning.has(primary) || !aiConfigured()) return;
+  if (!examsEnabled() || !primary || examRunning.has(primary) || !aiConfigured()) return;
   if (examAlreadyExists(db, chapterIds)) {
     clearExamUnavailable(db, primary);
     return;
