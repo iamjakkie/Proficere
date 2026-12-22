@@ -4,12 +4,12 @@ import {
   bookPdfProgress,
   bookSegments,
   cleanPriority,
+  compactPageSegments,
   courseProvider,
   courseSegments,
   followAlongSegments,
   githubRepo,
   growthForBook,
-  pageSegments,
   watchSegments,
   watchTotals,
   workshopSegments,
@@ -26,20 +26,28 @@ import {
   listWorkshopProjects,
 } from "./shelf-store.js";
 import { listVideos, videoWatchParts } from "./video-store.js";
-import { listBooks, listCategories, listChapters } from "./store.js";
+import { listBooks, listCategories, listChaptersByBook } from "./store.js";
 
 function assigned(category: string | null, ids: Set<string>): string | null {
   if (!category || !ids.has(category)) return null;
   return category;
 }
 
+function pageField(read: number, total: number): Pick<FieldResource, "segments" | "pages" | "progress"> {
+  return {
+    segments: compactPageSegments(read, total),
+    pages: true,
+    progress: { done: read, total },
+  };
+}
+
 /** Books, articles, courses, follow-alongs, videos, and workshop projects for the home field. Exercise sheets and exams are not included. */
-export function fieldResources(db: Db): FieldResource[] {
+export function fieldResources(db: Db, chaptersByBook = listChaptersByBook(db)): FieldResource[] {
   const ids = new Set(listCategories(db).map((category) => category.id));
   const resources: FieldResource[] = [];
 
   for (const book of listBooks(db)) {
-    const chapters = listChapters(db, book.id);
+    const chapters = chaptersByBook.get(book.id) ?? [];
     const pdf = book.libraryFilename ? bookPdfProgress(chapters, book.identifiers) : null;
     resources.push({
       id: book.id,
@@ -50,8 +58,9 @@ export function fieldResources(db: Db): FieldResource[] {
       priority: cleanPriority(book.identifiers.priority),
       provider: null,
       providerLabel: null,
-      segments: pdf ? pageSegments(pdf.read, pdf.total) : bookSegments(chapters, growthForBook(chapters, book.identifiers)),
-      pages: pdf != null,
+      ...(pdf
+        ? pageField(pdf.read, pdf.total)
+        : { segments: bookSegments(chapters, growthForBook(chapters, book.identifiers)) }),
     });
   }
 
@@ -67,8 +76,7 @@ export function fieldResources(db: Db): FieldResource[] {
       priority: article.priority,
       provider: null,
       providerLabel: null,
-      segments: pdf ? pageSegments(pdf.read, pdf.total) : articleSegments(article.progressPercent),
-      pages: pdf != null,
+      ...(pdf ? pageField(pdf.read, pdf.total) : { segments: articleSegments(article.progressPercent) }),
     });
   }
 

@@ -23,6 +23,12 @@ import {
 } from "@progress-island/shared";
 import { aiConfigured, config } from "./config.js";
 import { homeCharts } from "./week.js";
+import {
+  dashboardCacheInvalidator,
+  getCachedDashboard,
+  invalidateDashboardCache,
+  setCachedDashboard,
+} from "./dashboard-cache.js";
 import { registerShelfRoutes } from "./shelf-routes.js";
 import { activeCourse, islandMarkers } from "./shelf-store.js";
 import { generateMilestoneExam, readingExamFailure, scheduleReadingFollowups } from "./reading-followup.js";
@@ -115,6 +121,7 @@ import {
   listBooksForLibrary,
   listCategories,
   listChapters,
+  listChaptersByBook,
   localOrEmptyOutline,
   logActivity,
   markStalePacks,
@@ -300,9 +307,11 @@ function requireConsent(body: { consent?: boolean }): void {
 }
 
 export function createApp(db: Db): Express {
+  invalidateDashboardCache();
   const app = express();
   app.use(cors({ origin: [config.clientOrigin, "http://localhost:5173"] }));
   app.use(express.json({ limit: "2mb" }));
+  app.use(dashboardCacheInvalidator);
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, name: "progress-island" });
@@ -332,21 +341,29 @@ export function createApp(db: Db): Express {
   );
 
   app.get("/api/dashboard", (_req, res) => {
+    const hit = getCachedDashboard();
+    if (hit) {
+      res.json(hit);
+      return;
+    }
     const next = nextSelectedChapter(db);
-    res.json({
+    const chaptersByBook = listChaptersByBook(db);
+    const body = {
       nextChapter: next?.chapter ?? null,
       nextBookTitle: next?.bookTitle ?? null,
       dueReviews: dueReviews(db),
       island: islandState(db),
-      trees: islandTrees(db),
+      trees: islandTrees(db, chaptersByBook),
       categories: listCategories(db),
       planProgress: dashboardPlan(db),
       ai: getAiStatus(),
       markers: islandMarkers(db),
       activeCourse: activeCourse(db),
-      field: fieldResources(db),
+      field: fieldResources(db, chaptersByBook),
       ...homeCharts(db),
-    });
+    };
+    setCachedDashboard(body);
+    res.json(body);
   });
 
   app.get("/api/island", (_req, res) => {

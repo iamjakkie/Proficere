@@ -221,8 +221,9 @@ export function reorderBooks(db: Db, ids: string[]): Book[] {
 export function listBooksForLibrary(db: Db): Array<
   Book & { progressPercent: number; readPdfPage: number | null; pdfPageCount: number | null }
 > {
+  const chaptersByBook = listChaptersByBook(db);
   return listBooks(db).map((book) => {
-    const growth = growthForBook(listChapters(db, book.id), book.identifiers);
+    const growth = growthForBook(chaptersByBook.get(book.id) ?? [], book.identifiers);
     return {
       ...book,
       progressPercent: Math.round(Math.min(1, Math.max(0, growth)) * 100),
@@ -289,6 +290,21 @@ export function listChapters(db: Db, bookId: string): Chapter[] {
       )
       .all(bookId) as Record<string, unknown>[]
   ).map(mapChapter);
+}
+
+/** Every chapter once, grouped by book. Home and the library use this instead of one query per book. */
+export function listChaptersByBook(db: Db): Map<string, Chapter[]> {
+  const rows = db
+    .prepare("SELECT * FROM chapters ORDER BY book_id ASC, outline_position ASC")
+    .all() as Record<string, unknown>[];
+  const byBook = new Map<string, Chapter[]>();
+  for (const row of rows) {
+    const chapter = mapChapter(row);
+    const list = byBook.get(chapter.bookId);
+    if (list) list.push(chapter);
+    else byBook.set(chapter.bookId, [chapter]);
+  }
+  return byBook;
 }
 
 export function getChapter(db: Db, id: string): Chapter {
@@ -1019,13 +1035,13 @@ function storedPdfPage(value: string | undefined): number | null {
   return Number.isInteger(page) && page > 0 ? page : null;
 }
 
-export function islandTrees(db: Db) {
+export function islandTrees(db: Db, chaptersByBook = listChaptersByBook(db)) {
   const categories = listCategories(db);
   return listBooks(db)
     .slice()
     .sort((a, b) => a.title.localeCompare(b.title))
     .map((book) => {
-      const chapters = listChapters(db, book.id);
+      const chapters = chaptersByBook.get(book.id) ?? [];
       const growth = growthForBook(chapters, book.identifiers);
       const categoryId = book.identifiers.category?.trim() || null;
       const category = categories.find((item) => item.id === categoryId);

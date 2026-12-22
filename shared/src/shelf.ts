@@ -738,6 +738,17 @@ export const FieldResourceSchema = z.object({
   segments: z.array(z.number().min(0).max(1)),
   /** The segments are PDF pages, so the figure is pages read over the page count. */
   pages: z.boolean().optional(),
+  /**
+   * Compact page or item count for Home. PDF books send one fill segment plus this
+   * so the payload does not grow with the page count.
+   */
+  progress: z
+    .object({
+      done: z.number().int().min(0),
+      total: z.number().int().min(0),
+    })
+    .nullable()
+    .optional(),
   /** Furthest watched time and known length, in seconds. */
   watch: z
     .object({
@@ -748,6 +759,12 @@ export const FieldResourceSchema = z.object({
     .optional(),
 });
 export type FieldResource = z.infer<typeof FieldResourceSchema>;
+
+/** One fill segment for a PDF so Home does not carry one entry per page. */
+export function compactPageSegments(read: number, total: number): number[] {
+  if (total <= 0) return [];
+  return [clampUnit(read / total)];
+}
 
 export function clampUnit(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -959,10 +976,12 @@ export function fieldFigure(
   segments: number[],
   pages = false,
   watch?: { watchedSeconds: number; durationSeconds: number } | null,
+  progress?: { done: number; total: number } | null,
 ): string {
   if (watch && watch.durationSeconds > 0) {
     return `${formatWatchTime(watch.watchedSeconds)}/${formatWatchTime(watch.durationSeconds)}`;
   }
+  if (progress && progress.total > 0) return `${progress.done}/${progress.total}`;
   if (kind === "article" && !pages) return `${Math.round((segments[0] ?? 0) * 100)}%`;
   return `${finishedSegmentCount(segments)}/${segments.length}`;
 }

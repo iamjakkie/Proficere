@@ -2,17 +2,20 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { BookCategory, Dashboard } from "@progress-island/shared";
 import { categoryColorCss } from "@progress-island/shared";
 import { api } from "../api";
+import { getCachedDashboard, setCachedDashboard } from "../dashboard-cache";
 import { FieldView } from "../FieldView";
 import { HomeCharts } from "../HomeCharts";
 
 export function DashboardPage() {
-  const [data, setData] = useState<Dashboard | null>(null);
-  const [categories, setCategories] = useState<BookCategory[]>([]);
+  const cached = getCachedDashboard();
+  const [data, setData] = useState<Dashboard | null>(cached);
+  const [categories, setCategories] = useState<BookCategory[]>(cached?.categories ?? []);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api<Dashboard>("/api/dashboard")
       .then((dashboard) => {
+        setCachedDashboard(dashboard);
         setData(dashboard);
         setCategories(dashboard.categories);
       })
@@ -27,6 +30,7 @@ export function DashboardPage() {
     try {
       await api(path, init);
       const dashboard = await api<Dashboard>("/api/dashboard");
+      setCachedDashboard(dashboard);
       setData(dashboard);
       setCategories(dashboard.categories);
     } catch (err) {
