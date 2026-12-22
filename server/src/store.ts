@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { v4 as uuid } from "uuid";
+import { examsEnabled } from "./config.js";
 import type { Db } from "./db.js";
 import {
   applyProgress,
@@ -521,7 +522,7 @@ export function updateChapter(
     const next = applyProgress(current, patch.progressPercent);
     progressPercent = next.progressPercent;
     status = next.status;
-    if (status === "completed" && current.status !== "completed") {
+    if (examsEnabled() && status === "completed" && current.status !== "completed") {
       const lock = examLockMessage(db, current);
       if (lock) {
         throw new AppError(lock.message, "exam_required", 409, {
@@ -625,7 +626,7 @@ export function recordReading(
   const stored = Number(book.identifiers.readPdfPage);
   const bookReadPage = Number.isInteger(stored) && stored > 0 ? stored : 0;
   const credited = creditVisitedPage(chapters, page, pageCount, bookReadPage);
-  const gate = readingMilestoneGate(chapters, page, pageCount);
+  const gate = examsEnabled() ? readingMilestoneGate(chapters, page, pageCount) : null;
   const coveredIds = gate ? coveredChapterIds(chapters, gate.chapterId) : [];
   const projectId = coveredIds.length > 0 ? examProjectId(db, coveredIds) : null;
   const passed = coveredIds.some((chapterId) => chapterExamPassed(db, chapterId));
@@ -897,7 +898,7 @@ function writeReadingProgress(db: Db, id: string, progressPercent: number, credi
   if (progressPercent <= current.progressPercent) return null;
   const next = applyProgress(current, progressPercent);
   let examLock: string | null = null;
-  if (next.status === "completed" && current.status !== "completed") {
+  if (examsEnabled() && next.status === "completed" && current.status !== "completed") {
     examLock = examLockMessage(db, current)?.message ?? null;
     if (examLock) {
       next.progressPercent = Math.min(next.progressPercent, 99);

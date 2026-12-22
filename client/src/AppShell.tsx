@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { api } from "./api";
 
 const NAV = [
   { to: "/", end: true, label: "Home", latin: "domus" },
@@ -7,11 +9,19 @@ const NAV = [
   { to: "/exercises", label: "Exercises", latin: "exercitia" },
   { to: "/courses", label: "Courses", latin: "cursus" },
   { to: "/workshop", label: "Workshop", latin: "officina" },
-  { to: "/projects", label: "Exams", latin: "examina" },
+  { to: "/projects", label: "Exams", latin: "examina", exams: true },
   { to: "/settings", label: "Settings", latin: "optiones" },
 ] as const;
 
 export function AppShell() {
+  const [examsOn, setExamsOn] = useState(false);
+
+  useEffect(() => {
+    api<{ examsEnabled?: boolean }>("/api/ai")
+      .then((status) => setExamsOn(Boolean(status.examsEnabled)))
+      .catch(() => setExamsOn(false));
+  }, []);
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -21,7 +31,7 @@ export function AppShell() {
           <span>to advance</span>
         </NavLink>
         <nav>
-          {NAV.map((item) => (
+          {NAV.filter((item) => !("exams" in item && item.exams) || examsOn).map((item) => (
             <NavLink key={item.to} to={item.to} end={"end" in item ? item.end : undefined} title={`${item.latin} — ${item.label}`}>
               <span>{item.label}</span>
               <small>{item.latin}</small>

@@ -24,6 +24,7 @@ type ProjectRow = {
 };
 
 type Options = {
+  examsEnabled?: boolean;
   books: { id: string; title: string; chapters: ChapterOption[] }[];
   projects: ProjectRow[];
   batch: { id: string; proposals: ProjectProposal[]; createdAt: string } | null;
@@ -339,6 +340,17 @@ export function ProjectsPage() {
 
   const brief = openId && detail?.project.id === openId ? detail.project.brief : null;
   const latestReview = detail?.reviews.at(-1) ?? null;
+
+  if (options && options.examsEnabled === false) {
+    return (
+      <div className="stack">
+        <div>
+          <h1>Exams</h1>
+          <p className="muted">Exams are turned off for now. Set EXAMS_ENABLED=true in .env and restart the server to bring them back.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
