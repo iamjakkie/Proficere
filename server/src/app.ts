@@ -21,7 +21,7 @@ import {
   ProjectProposalSchema,
   validateVerificationPlan,
 } from "@progress-island/shared";
-import { aiConfigured, config } from "./config.js";
+import { aiConfigured, config, examsEnabled } from "./config.js";
 import { homeCharts } from "./week.js";
 import {
   dashboardCacheInvalidator,
@@ -157,6 +157,7 @@ const uploadBookPdf = multer({
 });
 
 function examsForBook(db: Db, bookId: string) {
+  if (!examsEnabled()) return [];
   return listProjects(db)
     .filter((project) => project.status !== "dismissed")
     .flatMap((project) =>
@@ -320,6 +321,7 @@ export function createApp(db: Db): Express {
   app.get("/api/ai", (_req, res) => {
     res.json({
       ...getAiStatus(),
+      examsEnabled: examsEnabled(),
       notice:
         "Generative requests use OpenRouter with your server-side key. Uploaded or pasted text leaves this device when you opt in.",
     });
@@ -555,6 +557,7 @@ export function createApp(db: Db): Express {
         draftOutline: draftOutlineForBook(db, book.id),
         dismissedSourceId: dismissedSourceId(db, book.id),
         exams: examsForBook(db, book.id),
+        examsEnabled: examsEnabled(),
       });
     }),
   );
@@ -717,6 +720,9 @@ export function createApp(db: Db): Express {
   app.post(
     "/api/books/:id/reading/exam",
     asyncHandler(async (req, res) => {
+      if (!examsEnabled()) {
+        throw new AppError("Exams are turned off. Set EXAMS_ENABLED=true in .env to turn them back on.", "exams_disabled", 400);
+      }
       const body = z
         .object({
           page: z.number().int().positive(),
@@ -1112,9 +1118,10 @@ export function createApp(db: Db): Express {
   app.get("/api/projects/options", (_req, res) => {
     const batch = latestBatch(db);
     res.json({
-      books: projectOptions(db),
-      projects: listProjects(db).map(presentProject),
-      batch: batch ? presentBatch(batch) : null,
+      examsEnabled: examsEnabled(),
+      books: examsEnabled() ? projectOptions(db) : [],
+      projects: examsEnabled() ? listProjects(db).map(presentProject) : [],
+      batch: examsEnabled() && batch ? presentBatch(batch) : null,
     });
   });
 

@@ -1,12 +1,16 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "./app.js";
 import { openDatabase } from "./db.js";
 import { resolveInsideLibrary, saveLibraryFolder } from "./library.js";
 import { setSetting } from "./store.js";
+
+beforeAll(() => {
+  process.env.EXAMS_ENABLED = "true";
+});
 
 function tempDb() {
   const file = path.join(os.tmpdir(), `pi-lib-${Date.now()}-${Math.random().toString(16).slice(2)}.db`);

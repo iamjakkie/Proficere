@@ -258,6 +258,8 @@ export const AiStatusSchema = z.object({
   hasKey: z.boolean(),
   model: z.string().nullable(),
   lastError: z.string().nullable(),
+  /** Milestone exams that pause reading. Off until EXAMS_ENABLED=true. */
+  examsEnabled: z.boolean().optional(),
 });
 export type AiStatus = z.infer<typeof AiStatusSchema>;
 
