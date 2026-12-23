@@ -62,6 +62,7 @@ import {
   listVideoItems,
   listVideos,
   recordVideoWatch,
+  refreshPlaylistFromYoutube,
   setVideoCategory,
   setVideoPriority,
   syncPlaylistItems,
@@ -392,7 +393,11 @@ export function registerShelfRoutes(app: Express, db: Db): void {
   app.get(
     "/api/videos/:id",
     asyncHandler(async (req, res) => {
-      const video = getVideo(db, req.params.id);
+      let video = getVideo(db, req.params.id);
+      if (video.kind === "playlist" && listVideoItems(db, video.id).length === 0) {
+        await refreshPlaylistFromYoutube(db, video.id);
+        video = getVideo(db, video.id);
+      }
       const totals = watchTotals(videoWatchParts(db, video));
       res.json({
         video: { ...video, watchedSeconds: totals.watchedSeconds, durationSeconds: totals.durationSeconds || video.durationSeconds },

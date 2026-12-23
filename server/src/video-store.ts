@@ -129,14 +129,40 @@ export async function createVideo(
     }
   }
   if (target.kind === "playlist") {
-    try {
-      const found = await fetchPlaylistVideos(target.id, fetchImpl);
-      if (found.length) await syncPlaylistItems(db, id, found, fetchImpl);
-    } catch {
-      // The watch page can still list the videos from the player.
-    }
+    await refreshPlaylistFromYoutube(db, id, fetchImpl);
   }
   return getVideo(db, id);
+}
+
+/** Load the public playlist videos when the shelf row has none yet. */
+export async function refreshPlaylistFromYoutube(
+  db: Db,
+  videoId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VideoItem[]> {
+  const video = getVideo(db, videoId);
+  if (video.kind !== "playlist") return listVideoItems(db, videoId);
+  if (listVideoItems(db, videoId).length) return listVideoItems(db, videoId);
+  try {
+    const found = await fetchPlaylistVideos(video.youtubeId, fetchImpl);
+    if (found.length) {
+      await syncPlaylistItems(db, videoId, found, fetchImpl);
+      for (const item of listVideoItems(db, videoId)) {
+        if (item.durationSeconds && item.durationSeconds > 0) continue;
+        const duration = await fetchYoutubeDuration(item.youtubeId, fetchImpl);
+        if (!duration) continue;
+        db.prepare("UPDATE video_items SET duration_seconds = ?, updated_at = ? WHERE id = ?").run(
+          duration,
+          nowIso(),
+          item.id,
+        );
+      }
+      refreshPlaylistProgress(db, videoId);
+    }
+  } catch {
+    // Opening the playlist retries the public list.
+  }
+  return listVideoItems(db, videoId);
 }
 
 export function deleteVideo(db: Db, id: string): void {

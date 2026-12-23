@@ -120,7 +120,7 @@ export function fieldResources(db: Db, chaptersByBook = listChaptersByBook(db)):
       kind: "video",
       title: video.title,
       category: assigned(video.category, ids),
-      href: video.kind === "channel" ? `/videos/${video.id}` : `/videos/${video.id}/watch`,
+      href: video.kind === "video" ? `/videos/${video.id}/watch` : `/videos/${video.id}`,
       priority: video.priority,
       provider: "youtube",
       providerLabel: video.kind === "playlist" ? "Playlist" : video.kind === "channel" ? "Channel" : "YouTube",
