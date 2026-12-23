@@ -1,11 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { BookCategory, Video } from "@progress-island/shared";
+import type { BookCategory, Video, VideoItem } from "@progress-island/shared";
 import { formatWatchTime } from "@progress-island/shared";
 import { api } from "../api";
 import { CategorySelect } from "../CategorySelect";
 
 type VideoRow = Video & { durationSeconds: number | null };
+
+function itemProgress(item: VideoItem): string {
+  if (item.durationSeconds && item.durationSeconds > 0) {
+    return `${formatWatchTime(item.watchedSeconds)} / ${formatWatchTime(item.durationSeconds)}`;
+  }
+  if (item.watchedSeconds > 0) return formatWatchTime(item.watchedSeconds);
+  return "Not started";
+}
 
 function progressLabel(item: VideoRow): string {
   if (item.durationSeconds && item.durationSeconds > 0) {
@@ -20,6 +28,7 @@ export function VideoPage() {
   const navigate = useNavigate();
   const [item, setItem] = useState<VideoRow | null>(null);
   const [children, setChildren] = useState<VideoRow[]>([]);
+  const [playlistItems, setPlaylistItems] = useState<VideoItem[]>([]);
   const [categories, setCategories] = useState<BookCategory[]>([]);
   const [category, setCategory] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -29,10 +38,11 @@ export function VideoPage() {
 
   function load() {
     if (!id) return;
-    api<{ video: VideoRow; children: VideoRow[] }>(`/api/videos/${id}`)
+    api<{ video: VideoRow; children: VideoRow[]; items: VideoItem[] }>(`/api/videos/${id}`)
       .then((data) => {
         setItem(data.video);
         setChildren(data.children);
+        setPlaylistItems(data.items ?? []);
         setCategory(data.video.category);
         setNote(data.video.note ?? "");
       })
@@ -118,9 +128,14 @@ export function VideoPage() {
           <CategorySelect label="Category" categories={categories} value={category} onChange={(next) => void assignCategory(next)} />
         </p>
         <p className="row-actions">
-          {item.kind !== "channel" && (
+          {item.kind === "video" && (
             <Link className="btn primary" to={`/videos/${item.id}/watch`}>
               Watch
+            </Link>
+          )}
+          {item.kind === "playlist" && playlistItems[0] && (
+            <Link className="btn primary" to={`/videos/${item.id}/watch?item=${playlistItems[0].youtubeId}`}>
+              Watch first
             </Link>
           )}
           <a className="btn" href={item.url} target="_blank" rel="noreferrer">
@@ -132,6 +147,25 @@ export function VideoPage() {
           <span className="muted">{progressLabel(item)}</span>
         </p>
         {error && <p className="banner danger">{error}</p>}
+        {item.kind === "playlist" && (
+          <>
+            <p className="muted">
+              Each video opens on its own. Progress is the watched length of these videos over their combined length.
+            </p>
+            {playlistItems.length === 0 ? (
+              <p>YouTube did not share the video list yet. Open this page again in a moment.</p>
+            ) : (
+              <ul className="shelf-list">
+                {playlistItems.map((entry) => (
+                  <li key={entry.id}>
+                    <Link to={`/videos/${item.id}/watch?item=${entry.youtubeId}`}>{entry.title}</Link>
+                    <span className="muted">{itemProgress(entry)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
         {item.kind === "channel" && (
           <>
             <p className="muted">
@@ -168,7 +202,9 @@ export function VideoPage() {
               <ul className="shelf-list">
                 {children.map((child) => (
                   <li key={child.id}>
-                    <Link to={`/videos/${child.id}/watch`}>{child.title}</Link>
+                    <Link to={child.kind === "playlist" ? `/videos/${child.id}` : `/videos/${child.id}/watch`}>
+                      {child.title}
+                    </Link>
                     <span className="source-tag">{child.kind === "playlist" ? "Playlist" : "Video"}</span>
                     <span className="muted">{progressLabel(child)}</span>
                   </li>

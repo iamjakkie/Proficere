@@ -77,7 +77,7 @@ export function VideosPage() {
         method: "POST",
         body: JSON.stringify({ title: title.trim() || null, url: url.trim() }),
       });
-      navigate(data.video.kind === "channel" ? `/videos/${data.video.id}` : `/videos/${data.video.id}/watch`);
+      navigate(data.video.kind === "video" ? `/videos/${data.video.id}/watch` : `/videos/${data.video.id}`);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -88,8 +88,8 @@ export function VideosPage() {
       <section className="card video-shelf">
         <h1>Videos</h1>
         <p className="muted">
-          YouTube videos, playlists, and channels. A video or playlist opens in the player here, and the furthest second
-          watched is saved. Progress is the watched length over the full length. A channel stays one link; attach the
+          YouTube videos, playlists, and channels. A video opens in the player here. A playlist lists its videos so you
+          can open each one; progress is the watched length over the combined length. A channel stays one link; attach the
           playlists and videos you mean to watch. The files stay on YouTube. The category sets the bar color on Home.
         </p>
         {error && <p className="banner danger">{error}</p>}
@@ -115,7 +115,9 @@ export function VideosPage() {
           </label>
           {target?.kind === "video" && <p className="muted">This link is one video. The player will save how far you watch.</p>}
           {target?.kind === "playlist" && (
-            <p className="muted">This playlist can list its videos. Progress is the watched length of those videos.</p>
+            <p className="muted">
+              This playlist stores its videos. Open each one separately. Progress is watched time over the combined length.
+            </p>
           )}
           {target?.kind === "channel" && (
             <p className="muted">This channel stays one link. Attach playlists or videos instead of taking every upload.</p>
